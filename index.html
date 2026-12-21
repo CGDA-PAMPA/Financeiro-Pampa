@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Finanças Pampa V3</title>
+<title>Finanças Pampa V4</title>
 <style>
 :root{
   --bg:#f4f5f7; --card:#fff; --ink:#1b2230; --muted:#6b7385; --line:#e3e6ec;
@@ -21,7 +21,7 @@ header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20}
 .brand small{display:block;font-weight:400;opacity:.65;font-size:11px;letter-spacing:0}
 .ver{font-size:10px;font-weight:700;background:var(--accent);color:var(--navy);padding:1px 6px;border-radius:10px;vertical-align:middle;letter-spacing:.3px}
 nav{display:flex;gap:2px;overflow-x:auto;flex:1}
-nav button{background:none;border:0;color:#c9d2e3;padding:8px 12px;border-radius:8px;cursor:pointer;font:inherit;white-space:nowrap}
+nav button{background:none;border:0;color:#c9d2e3;padding:8px 10px;border-radius:8px;cursor:pointer;font:inherit;white-space:nowrap}
 nav button:hover{background:var(--navy2);color:#fff}
 nav button.on{background:var(--accent);color:#16233b;font-weight:600}
 .bk{font-size:12px;color:#c9d2e3;white-space:nowrap;cursor:pointer}
@@ -145,7 +145,7 @@ const FIRESTORE_DOC = ["pampaFinancas", "dados"];     // coleção / documento
 const CLOUD = !!FIREBASE_CONFIG.apiKey;
 window.FIREBASE_CONFIG=FIREBASE_CONFIG;window.FIRESTORE_DOC=FIRESTORE_DOC;window.CLOUD=CLOUD;
 /* =================== utilidades =================== */
-const APP_VERSAO='V3';
+const APP_VERSAO='V4';
 const KEY='pampaFinancas.v1';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const CLASSES=['CMT','OPR','IN','PMO','PFO','EXT','EFT'];
@@ -178,7 +178,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 const DEF_CONFIG={ximbocaMensal:130,cafeMensal:40,aluguel:{OF:30,GRAD:20,SD:10,EXT:0},
   pix:'53.904.511/0001-02',banco:'BANCO CORA: ASSOCIAÇÃO DOS PILOTOS DE CAÇA DO ESQUADRÃO PAMPA',
   saldoInicial:{rotulo:'Saldo inicial',valor:0}};
-function blank(){return{app:'pampa-financas',versao:1,config:structuredClone(DEF_CONFIG),members:[],products:[],compras:[],fluxo:[],historico:[],meses:{},ultimoBackup:null}}
+function blank(){return{app:'pampa-financas',versao:1,config:structuredClone(DEF_CONFIG),members:[],products:[],compras:[],fluxo:[],historico:[],meses:{},patrocinios:[],ultimoBackup:null}}
 let S;
 function normalize(d){
   const b=blank();d={...b,...d};
@@ -189,6 +189,7 @@ function normalize(d){
     for(const L of Object.values(m.linhas)){L.ov=L.ov||{};L.pagamentos=L.pagamentos||[];}
   }
   (d.members||[]).forEach(m=>{if(m.classe==='CMD')m.classe='CMT'});
+  d.patrocinios=d.patrocinios||[];
   return d;
 }
 function load(){try{const t=localStorage.getItem(KEY);S=normalize(t?JSON.parse(t):blank())}catch(e){console.error(e);S=blank()}}
@@ -265,7 +266,7 @@ function criarMes(k){
 const ordemMembro=id=>{const i=S.members.findIndex(m=>m.id===id);const m=S.members[i];return(m?GRUPOS.findIndex(g=>g[0]===grupo(m)):9)*1000+i};
 
 /* =================== navegação =================== */
-const VIEWS=[['painel','Painel'],['mes','Mensalidades'],['rp','Compras RP'],['fluxo','Fluxo de caixa'],['membros','Associados'],['produtos','Produtos'],['config','Config / Backup']];
+const VIEWS=[['painel','Painel'],['mes','Mensalidades'],['rp','Compras RP'],['fluxo','Fluxo de caixa'],['patro','Patrocínios'],['membros','Associados'],['produtos','Produtos'],['config','Config']];
 let view=location.hash.slice(1)||'painel', selMes=null, selRp=curKey(), selFluxo=curKey(), selAno=new Date().getFullYear();
 function go(v){view=v;location.hash=v;render()}
 function renderNav(){$('#nav').innerHTML=VIEWS.map(([k,t])=>`<button class="${k===view?'on':''}" onclick="go('${k}')">${t}</button>`).join('')}
@@ -273,7 +274,7 @@ function renderBk(){const e=$('#bk');const u=S.ultimoBackup;const late=!u||(Date
   e.className='bk'+(late?' late':'');e.textContent=u?('Backup: '+new Date(u).toLocaleDateString('pt-BR')):'⚠ sem backup';e.onclick=exportar}
 function render(){MEMO={};renderNav();renderBk();
   const fa=document.activeElement&&document.activeElement.dataset.fid;
-  const fn={painel:vPainel,mes:vMes,rp:vRp,fluxo:vFluxo,membros:vMembros,produtos:vProdutos,config:vConfig}[view]||vPainel;
+  const fn={patro:vPatro,painel:vPainel,mes:vMes,rp:vRp,fluxo:vFluxo,membros:vMembros,produtos:vProdutos,config:vConfig}[view]||vPainel;
   $('#app').innerHTML=fn();
   if(fa){const e=document.querySelector(`[data-fid="${fa}"]`);if(e){e.focus();e.select&&e.select()}}
 }
@@ -319,7 +320,7 @@ function vPainel(){
     <select onchange="selAno=+this.value;render()">${[...anos].sort().map(a=>`<option ${a===selAno?'selected':''}>${a}</option>`).join('')}</select></div>
     <div class="tw"><table><thead><tr><th>Mês</th><th class="n">Entradas</th><th class="n">Saídas</th><th class="n">Resultado</th><th class="n">Saldo acumulado</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="small muted" style="margin:10px 0 0">Meses sem lançamentos no Fluxo de caixa aceitam valores manuais (como Jan–Ago de 2026, que vieram da planilha sem detalhamento). Assim que houver lançamentos no mês, o valor passa a vir do fluxo.</p>
-  </div>`;
+  </div>${painelPatro()}`;
 }
 function anoInicial(){const ks=[...S.historico.map(h=>h.mes),...S.fluxo.map(x=>x.data)].filter(Boolean).sort();return ks.length?+ks[0].slice(0,4):new Date().getFullYear()}
 function setHist(k,campo,v){let h=S.historico.find(x=>x.mes===k);if(!h){h={mes:k,entradas:0,saidas:0};S.historico.push(h)}h[campo]=nv(v)||0;if(!h.entradas&&!h.saidas)S.historico=S.historico.filter(x=>x!==h);save();rerenderSoon()}
@@ -609,15 +610,16 @@ function gerarPdf(k){
   if(op.of){let b=sec('OFICIAIS ESQUADRÃO')+hdr('TRIGRAMA')+linhas('OF');
     pages.push(pag(b))}
   if(op.ef)pages.push(pag(sec('EFETIVO')+hdr('NOME')+linhas('EFT')));
-  const css=`@page{size:A4 portrait;margin:10mm}
+  const css=`@page{size:A4 landscape;margin:8mm}
   *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .pg{page-break-after:always;break-after:page}.pg:last-child{page-break-after:auto;break-after:auto}
-  table.pl{border-collapse:collapse;width:100%;border:2.5px solid #000;font-size:10.5px}
-  td{border:1px solid #000;padding:2px 4px;text-align:center;height:19px;white-space:nowrap}
-  .emb{width:13%;padding:2px;border-right:1px solid #000}.emb img{width:64px;height:auto;display:block;margin:auto}
-  .tit{font-size:24px;letter-spacing:.3px;border-bottom:0}
+  table.pl{border-collapse:collapse;width:100%;border:2.5px solid #000;font-size:11.5px}
+  td{border:1px solid #000;padding:2px 5px;text-align:center;height:19px;white-space:nowrap}
+  
+.emb{width:10%;padding:2px;border-right:1px solid #000}.emb img{width:62px;height:auto;display:block;margin:auto}
+  .tit{font-size:26px;letter-spacing:.3px;border-bottom:0}
   .ref{font-size:9.5px;width:11%}.ref.b{font-weight:bold}
-  .pix{font-size:9.5px;text-align:left;padding:3px 6px}.pix span{display:inline-flex;align-items:center;gap:4px;margin-right:22px}.pix img{width:14px;height:14px}
+  .pix{font-size:10px;text-align:left;padding:3px 6px}.pix span{display:inline-flex;align-items:center;gap:4px;margin-right:22px}.pix img{width:14px;height:14px}
   .sec{background:#666;color:#fff;font-weight:bold;font-size:15px;height:24px;letter-spacing:.3px}
   .hd td{background:#666;color:#fff;font-size:10px}.hd .deb{background:#e69138}.hd .cred{background:#6aa84f}.hd .tot{background:#f00}
   .hd .deb,.debb{border-left:2px solid #000}.hd .tot,.tot{border-left:3px double #000}
@@ -632,6 +634,58 @@ function gerarPdf(k){
   const ims=[...d.images];Promise.all(ims.map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r}))).then(()=>setTimeout(go,150));
   window.__pdfHtml=html;
 }
+
+
+/* =================== PATROCÍNIOS (só controle/visualização) =================== */
+const patAtivos=()=>S.patrocinios.filter(p=>!p.devolvido);
+function porEmpresa(){const g={};for(const p of patAtivos()){const k=p.empresa;(g[k]=g[k]||{empresa:k,total:0,n:0,ult:''});g[k].total+=p.valor;g[k].n++;if(p.data>g[k].ult)g[k].ult=p.data}
+  return Object.values(g).sort((a,b)=>b.total-a.total)}
+function painelPatro(){
+  if(!S.patrocinios.length)return'';
+  const tot=patAtivos().reduce((s,p)=>s+p.valor,0),ano=patAtivos().filter(p=>p.data&&+p.data.slice(0,4)===selAno).reduce((s,p)=>s+p.valor,0);
+  const emp=porEmpresa();
+  return`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h3 style="margin:0">Patrocínios <span class="tag n">só visualização · já contabilizados no fluxo de caixa</span></h3><a href="#patro" class="small">abrir controle →</a></div>
+  <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Total recebido</div><div class="v pos">${brl(tot)}</div></div>
+  <div class="kpi"><div class="l">Recebido em ${selAno}</div><div class="v">${brl(ano)}</div></div>
+  <div class="kpi"><div class="l">Empresas</div><div class="v">${emp.length}</div><div class="s">${patAtivos().length} aporte(s)</div></div></div>
+  <div class="tw"><table><thead><tr><th>Empresa</th><th class="n">Aportes</th><th>Último</th><th class="n">Total</th><th style="width:30%"></th></tr></thead><tbody>
+  ${emp.map(e=>`<tr><td><b>${esc(e.empresa)}</b></td><td class="n">${e.n}</td><td>${fdata(e.ult)}</td><td class="n">${num(e.total)}</td><td><div class="bar" style="margin:0"><i style="width:${tot?e.total/emp[0].total*100:0}%;background:var(--accent)"></i></div></td></tr>`).join('')}
+  <tr class="sub"><td>Total</td><td class="n">${patAtivos().length}</td><td></td><td class="n">${num(tot)}</td><td></td></tr></tbody></table></div></div>`;
+}
+function vPatro(){
+  const lista=[...S.patrocinios].sort((a,b)=>(b.data||'').localeCompare(a.data||''));
+  const tot=patAtivos().reduce((s,p)=>s+p.valor,0),dev=S.patrocinios.filter(p=>p.devolvido).reduce((s,p)=>s+p.valor,0);
+  const emps=[...new Set(S.patrocinios.map(p=>p.empresa))].sort();
+  return`<div class="row" style="justify-content:space-between;margin-bottom:14px"><div><h2>Patrocínios</h2><p class="sub" style="margin:0">Controle das empresas que patrocinaram. É só visualização: o dinheiro entra na conta pelo Fluxo de caixa.</p></div>
+   <button class="btn" onclick="$('#patIn').click()">Importar lista (.json)</button><input type="file" id="patIn" accept=".json" hidden onchange="importPatro(this)"></div>
+  <div class="kpis"><div class="kpi"><div class="l">Total recebido</div><div class="v pos">${brl(tot)}</div></div>
+   <div class="kpi"><div class="l">Empresas</div><div class="v">${new Set(patAtivos().map(p=>p.empresa)).size}</div></div>
+   ${dev?`<div class="kpi"><div class="l">Devolvido (fora do total)</div><div class="v muted">${brl(dev)}</div></div>`:''}</div>
+  <div class="card"><h3>Novo patrocínio</h3><div class="row">
+   <label class="f grow">Empresa<input id="ptE" list="ptSug" placeholder="Nome da empresa"></label><datalist id="ptSug">${emps.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
+   <label class="f">Data<input type="date" id="ptD" value="${today()}"></label>
+   <label class="f">Valor<input type="number" step="0.01" id="ptV" style="width:120px"></label>
+   <label class="f grow">Observação<input id="ptO" placeholder="opcional (ex.: 2ª parcela)"></label>
+   <button class="btn pri" onclick="addPatro()">Adicionar</button></div></div>
+  <div class="card" style="padding:0">${lista.length?`<div class="tw"><table><thead><tr><th>#</th><th>Empresa</th><th>Data</th><th class="n">Valor</th><th>Observação</th><th></th></tr></thead><tbody>
+   ${lista.map((p,i)=>`<tr style="cursor:pointer;${p.devolvido?'opacity:.6':''}" onclick="dlgPatro('${p.id}')"><td class="muted">${lista.length-i}</td><td><b>${esc(p.empresa)}</b> ${p.devolvido?`<span class="tag bad">devolvido ${fdata(p.dataDevolucao)}</span>`:''}</td><td>${fdata(p.data)}</td><td class="n" style="${p.devolvido?'text-decoration:line-through':''}">${num(p.valor)}</td><td class="small muted">${esc(p.obs)}</td><td class="small muted">editar</td></tr>`).join('')}
+   <tr class="sub"><td></td><td>Total</td><td></td><td class="n">${num(tot)}</td><td colspan="2"></td></tr></tbody></table></div>`:'<div class="empty">Nenhum patrocínio cadastrado. Adicione acima ou importe a lista.</div>'}</div>`;
+}
+function addPatro(){const p={id:uid('pt'),empresa:$('#ptE').value.trim().toUpperCase(),data:$('#ptD').value,valor:nv($('#ptV').value),obs:$('#ptO').value.trim(),devolvido:false,dataDevolucao:null};
+  if(!p.empresa||!p.data||!p.valor){alert('Preencha empresa, data e valor');return}S.patrocinios.push(p);save();render();toast('Patrocínio adicionado')}
+function dlgPatro(id){const p=S.patrocinios.find(x=>x.id===id);
+  abrir(`<div class="dh">Editar patrocínio <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
+  <label class="f">Empresa<input id="peE" value="${esc(p.empresa)}"></label>
+  <div class="g2"><label class="f">Data<input type="date" id="peD" value="${p.data||''}"></label><label class="f">Valor<input type="number" step="0.01" id="peV" value="${p.valor}"></label></div>
+  <label class="f">Observação<input id="peO" value="${esc(p.obs||'')}"></label>
+  <div class="g2"><label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="peX" ${p.devolvido?'checked':''}> Foi devolvido</label><label class="f">Data da devolução<input type="date" id="peXD" value="${p.dataDevolucao||''}"></label></div>
+  </div><div class="df"><button class="btn dan" onclick="delPatro('${id}')">Excluir</button><span class="grow"></span><button class="btn" onclick="fechar()">Cancelar</button><button class="btn pri" onclick="salvarPatro('${id}')">Salvar</button></div>`)}
+function salvarPatro(id){const p=S.patrocinios.find(x=>x.id===id);Object.assign(p,{empresa:$('#peE').value.trim().toUpperCase(),data:$('#peD').value,valor:nv($('#peV').value)||0,obs:$('#peO').value.trim(),devolvido:$('#peX').checked,dataDevolucao:$('#peX').checked?($('#peXD').value||null):null});save();fechar();render()}
+function delPatro(id){if(!confirm('Excluir este patrocínio?'))return;S.patrocinios=S.patrocinios.filter(x=>x.id!==id);save();fechar();render()}
+function importPatro(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);const l=d.patrocinios;if(!Array.isArray(l))throw new Error('arquivo sem lista de patrocínios');
+  const novos=l.filter(p=>!S.patrocinios.some(q=>q.empresa===p.empresa&&q.data===p.data&&q.valor===p.valor));
+  if(!confirm(`Adicionar ${novos.length} patrocínio(s)? (${l.length-novos.length} já existiam e serão ignorados)`))return;
+  novos.forEach(p=>S.patrocinios.push({...p,id:uid('pt')}));save();render();toast(novos.length+' patrocínio(s) importados')}catch(e){alert('Não foi possível importar: '+e.message)}inp.value=''};rd.readAsText(f)}
 
 /* =================== início =================== */
 ['logoTop','logoLogin'].forEach(i=>$('#'+i).src=IMG.emb);['verTop','verLogin'].forEach(i=>$('#'+i).textContent=APP_VERSAO);
