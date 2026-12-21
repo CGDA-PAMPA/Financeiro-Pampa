@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Finanças Pampa V4</title>
+<title>Finanças Pampa V6</title>
 <style>
 :root{
   --bg:#f4f5f7; --card:#fff; --ink:#1b2230; --muted:#6b7385; --line:#e3e6ec;
@@ -100,6 +100,17 @@ dialog::backdrop{background:rgba(15,22,38,.5)}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 textarea{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .wd{font-size:10px;color:var(--muted);text-align:center;text-transform:uppercase;padding-bottom:2px}
+.cal button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;height:40px;cursor:pointer;font-weight:600;color:var(--ink)}
+.cal button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.cal button.ev{border-color:#9fb4dc}
+.cal button:disabled{background:#f3f4f6;color:#c3c8d1;border-color:#f3f4f6;cursor:default;font-weight:400}
+.cal span{height:40px}
+.dbtn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:7px;padding:3px 8px;cursor:pointer;min-width:58px;text-align:center;font-size:13px}
+.dbtn:hover{border-color:#9fb4dc;background:var(--soft)}
+.dbtn.full{color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}.chips b{background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:9px;opacity:0;transition:.25s;pointer-events:none;z-index:99}
 .toast.on{opacity:1}
 .empty{padding:30px;text-align:center;color:var(--muted)}
@@ -128,24 +139,22 @@ textarea{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;fo
 <script>
 'use strict';
 /* ================================================================
-   FINANÇAS PAMPA — ÚNICA PARTE A PREENCHER
-   Cole abaixo os valores do firebaseConfig do projeto "Financas Pampa"
-   (Console do Firebase > Configurações do projeto > Seus apps > Web).
-   Não precisa mexer em mais nada neste arquivo.
+   FINANÇAS PAMPA — configuração do Firebase (projeto financeiro-pampa)
+   Já preenchida. Não precisa mexer em nada neste arquivo.
    ================================================================ */
 const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyAotfBDv3EfLo4fmIsvgvSPRVFIkqv0ENY",
+  authDomain: "financeiro-pampa.firebaseapp.com",
+  projectId: "financeiro-pampa",
+  storageBucket: "financeiro-pampa.firebasestorage.app",
+  messagingSenderId: "1012928206493",
+  appId: "1:1012928206493:web:a13da3650c564953296674"
 };
 const FIRESTORE_DOC = ["pampaFinancas", "dados"];     // coleção / documento
 const CLOUD = !!FIREBASE_CONFIG.apiKey;
 window.FIREBASE_CONFIG=FIREBASE_CONFIG;window.FIRESTORE_DOC=FIRESTORE_DOC;window.CLOUD=CLOUD;
 /* =================== utilidades =================== */
-const APP_VERSAO='V4';
+const APP_VERSAO='V6';
 const KEY='pampaFinancas.v1';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const CLASSES=['CMT','OPR','IN','PMO','PFO','EXT','EFT'];
@@ -170,6 +179,7 @@ const diasMes=k=>{const[y,m]=ym(k);return new Date(y,m,0).getDate()};
 function contaDias(k,fn){const[y,m]=ym(k),n=diasMes(k);let c=0;for(let d=1;d<=n;d++)if(fn(new Date(y,m-1,d).getDay()))c++;return c}
 const quintas=k=>contaDias(k,w=>w===4);
 const diasUteis=k=>contaDias(k,w=>w>0&&w<6);
+const diasDaSemana=(k,fn)=>{const[y,m]=ym(k),n=diasMes(k),r=[];for(let d=1;d<=n;d++)if(fn(new Date(y,m-1,d).getDay()))r.push(d);return r};
 const fdata=s=>s?s.split('-').reverse().join('/'):'—';
 const nv=v=>(v===''||v===null||v===undefined)?null:r2(String(v).replace(',','.'));
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
@@ -186,7 +196,13 @@ function normalize(d){
   d.config.saldoInicial={...b.config.saldoInicial,...(d.config.saldoInicial||{})};
   for(const[k,m]of Object.entries(d.meses)){
     m.params=m.params||paramsPadrao(k,d.config);m.ordem=m.ordem||[];m.linhas=m.linhas||{};
-    for(const L of Object.values(m.linhas)){L.ov=L.ov||{};L.pagamentos=L.pagamentos||[];}
+    const p=m.params;
+    if(!p.xDiasMes){const t=diasDaSemana(k,w=>w===4);p.xDiasMes=t.slice(0,p.ximbocas??t.length)}
+    if(!p.cDiasMes){const t=diasDaSemana(k,w=>w>0&&w<6);p.cDiasMes=t.slice(0,p.cafes??t.length)}
+    for(const L of Object.values(m.linhas)){L.ov=L.ov||{};L.pagamentos=L.pagamentos||[];
+      if(L.xDias===undefined)L.xDias=L.xP==null?null:p.xDiasMes.slice(0,L.xP);
+      if(L.cDias===undefined)L.cDias=L.cD==null?null:p.cDiasMes.slice(0,L.cD);
+      delete L.xP;delete L.cD;}
   }
   (d.members||[]).forEach(m=>{if(m.classe==='CMD')m.classe='CMT'});
   d.patrocinios=d.patrocinios||[];
@@ -213,7 +229,7 @@ function cloudReady(json,email){cloudUser=email;$('#login').classList.remove('on
 window.cloudReady=cloudReady;window.showLogin=showLogin;
 window.addEventListener('beforeunload',e=>{if(cloudTimer){pushNow();e.preventDefault();e.returnValue=''}});
 function paramsPadrao(k,cfg){cfg=cfg||S.config;const q=quintas(k),du=diasUteis(k);
-  return{ximbocaMensal:cfg.ximbocaMensal,cafeMensal:cfg.cafeMensal,aluguel:{...cfg.aluguel},quintas:q,ximbocas:q,diasUteis:du,cafes:du,diasMes:diasMes(k)}}
+  return{ximbocaMensal:cfg.ximbocaMensal,cafeMensal:cfg.cafeMensal,aluguel:{...cfg.aluguel},quintas:q,diasUteis:du,diasMes:diasMes(k),xDiasMes:diasDaSemana(k,w=>w===4),cDiasMes:diasDaSemana(k,w=>w>0&&w<6)}}
 
 /* =================== regras =================== */
 const grupo=m=>m.classe==='EXT'?'EXT':m.classe==='EFT'?'EFT':'OF';
@@ -221,14 +237,16 @@ const mem=id=>S.members.find(m=>m.id===id);
 const prod=id=>S.products.find(p=>p.id===id);
 function faixa(m){if(grupo(m)==='EXT')return'EXT';if(P_OF.includes(m.posto))return'OF';if(P_SD.includes(m.posto))return'SD';if(P_GRAD.includes(m.posto))return'GRAD';return grupo(m)==='OF'?'OF':'GRAD'}
 const FAIXA_TXT={OF:'Oficial',GRAD:'SO/Sgt/Cb',SD:'Soldado',EXT:'Externo'};
-const precoX=p=>p.quintas?p.ximbocaMensal/p.quintas:0;
-const precoCafe=p=>p.diasUteis?p.cafeMensal/p.diasUteis:0;
+const precoX=p=>p.xDiasMes.length?p.ximbocaMensal/p.xDiasMes.length:0;
+const precoCafe=p=>p.cDiasMes.length?p.cafeMensal/p.cDiasMes.length:0;
+const diasX=(p,L)=>L.xDias==null?p.xDiasMes:L.xDias.filter(d=>p.xDiasMes.includes(d)).sort((a,b)=>a-b);
+const diasC=(p,L)=>L.cDias==null?p.cDiasMes:L.cDias.filter(d=>p.cDiasMes.includes(d)).sort((a,b)=>a-b);
 function rpDoMes(k,mid){return S.compras.filter(c=>c.memberId===mid&&c.data&&c.data.slice(0,7)===k).reduce((s,c)=>s+(c.valor*(c.qtd||1)),0)}
 let MEMO={};
 function calc(k,mid){
   const ck=k+'|'+mid;if(MEMO[ck])return MEMO[ck];
   const M=S.meses[k],L=M.linhas[mid],p=M.params,m=mem(mid)||{classe:'EFT',posto:''};
-  const xQ=L.xP??p.ximbocas, dQ=L.dias??p.diasMes, cQ=L.cD??p.cafes;
+  const xL=diasX(p,L),cL=diasC(p,L),xQ=xL.length,cQ=cL.length,dQ=L.dias??p.diasMes;
   const x=L.ov.ximboca??r2(precoX(p)*xQ);
   const a=L.ov.aluguel??r2((p.aluguel[faixa(m)]||0)*Math.min(dQ,p.diasMes)/p.diasMes);
   const c=L.ov.cafe??r2(precoCafe(p)*cQ);
@@ -238,7 +256,7 @@ function calc(k,mid){
   const deb=L.debito??dAuto, cred=L.credito??cAuto;
   const total=r2(x+a+c+(L.teto||0)+(L.evento||0)+rp+deb-cred);
   const pago=r2(L.pagamentos.reduce((s,q)=>s+q.valor,0));
-  return MEMO[ck]={x,a,c,xQ,dQ,cQ,teto:L.teto||0,evento:L.evento||0,rp,deb,cred,dAuto,cAuto,total,pago,restante:r2(total-pago)};
+  return MEMO[ck]={x,a,c,xQ,dQ,cQ,xL,cL,teto:L.teto||0,evento:L.evento||0,rp,deb,cred,dAuto,cAuto,total,pago,restante:r2(total-pago)};
 }
 function totaisMes(k){
   const M=S.meses[k],g={OF:{},EXT:{},EFT:{},ALL:{}};const keys=['x','a','c','teto','evento','rp','deb','cred','total','pago','restante'];
@@ -247,10 +265,10 @@ function totaisMes(k){
   return g;
 }
 function linhaNova(m,prev){
-  const L={xP:null,dias:null,cD:null,teto:0,evento:0,debito:null,credito:null,ov:{},pagamentos:[]};
+  const L={xDias:null,dias:null,cDias:null,teto:0,evento:0,debito:null,credito:null,ov:{},pagamentos:[]};
   const G=grupo(m);
-  if(prev){L.xP=prev.x>0?null:0;L.cD=prev.c>0?null:0;L.dias=prev.a>0||G==='EXT'?null:0}
-  else{L.xP=G==='OF'?null:0;L.cD=G==='EFT'?null:0;}
+  if(prev){L.xDias=prev.x>0?null:[];L.cDias=prev.c>0?null:[];L.dias=prev.a>0||G==='EXT'?null:0}
+  else{L.xDias=G==='OF'?null:[];L.cDias=G==='EFT'?null:[];}
   return L;
 }
 function criarMes(k){
@@ -338,16 +356,20 @@ function vMes(){
   const k=selMes,M=S.meses[k],p=M.params,T=totaisMes(k);
   const par=`<div class="card"><details class="params" ${M.importado?'':'open'}><summary>Parâmetros de ${mlabel(k)} ${M.importado?'<span class="tag n">valores importados da planilha</span>':''}</summary>
     <div class="pgrid">
-      <div class="pbox"><div class="t">Ximbocas no mês</div><input type="number" min="0" data-fid="px" value="${p.ximbocas}" onchange="setP('ximbocas',this.value)"> <span class="small muted">de ${p.quintas} quintas</span>
-        <div class="x">R$ <input type="number" step="0.01" style="width:70px" value="${p.ximbocaMensal}" onchange="setP('ximbocaMensal',this.value)"> ÷ ${p.quintas} = <b>${brl(precoX(p))}</b> por ximboca</div></div>
-      <div class="pbox"><div class="t">Dias com café</div><input type="number" min="0" data-fid="pc" value="${p.cafes}" onchange="setP('cafes',this.value)"> <span class="small muted">de <input type="number" min="1" style="width:52px" value="${p.diasUteis}" onchange="setP('diasUteis',this.value)" title="dias úteis (desconte feriados)"> dias úteis</span>
-        <div class="x">R$ <input type="number" step="0.01" style="width:70px" value="${p.cafeMensal}" onchange="setP('cafeMensal',this.value)"> ÷ ${p.diasUteis} = <b>${brl(precoCafe(p))}</b> por dia</div></div>
+      <div class="pbox"><div class="t">Ximboca — valor do mês</div>R$ <input type="number" step="0.01" style="width:80px" value="${p.ximbocaMensal}" onchange="setP('ximbocaMensal',this.value)">
+        <div class="x">${p.xDiasMes.length} ximboca(s) no mês → <b>${brl(precoX(p))}</b> cada</div>
+        <div class="chips">${p.xDiasMes.map(d=>`<b>${d}</b>`).join('')||'<span class="small muted">nenhum dia</span>'}</div>
+        <button class="btn sm" onclick="dlgDiasMes('${k}','x')">Escolher dias de ximboca</button></div>
+      <div class="pbox"><div class="t">Café da manhã — valor do mês</div>R$ <input type="number" step="0.01" style="width:80px" value="${p.cafeMensal}" onchange="setP('cafeMensal',this.value)">
+        <div class="x">${p.cDiasMes.length} dia(s) com café → <b>${brl(precoCafe(p))}</b> por dia</div>
+        <div class="chips" style="max-height:48px;overflow:hidden">${p.cDiasMes.map(d=>`<b>${d}</b>`).join('')||'<span class="small muted">nenhum dia</span>'}</div>
+        <button class="btn sm" onclick="dlgDiasMes('${k}','c')">Escolher dias com café</button></div>
       <div class="pbox"><div class="t">Aluguel (mês cheio = ${p.diasMes} dias)</div>
         <div class="x">Oficial R$ <input type="number" step="0.01" style="width:56px" value="${p.aluguel.OF}" onchange="setAl('OF',this.value)"></div>
         <div class="x">SO/Sgt/Cb R$ <input type="number" step="0.01" style="width:56px" value="${p.aluguel.GRAD}" onchange="setAl('GRAD',this.value)"></div>
         <div class="x">Soldado R$ <input type="number" step="0.01" style="width:56px" value="${p.aluguel.SD}" onchange="setAl('SD',this.value)"> · Externo R$ <input type="number" step="0.01" style="width:56px" value="${p.aluguel.EXT}" onchange="setAl('EXT',this.value)"></div></div>
     </div>
-    <p class="small muted" style="margin:10px 0 0">Na tabela, deixe o campo de quantidade <b>em branco</b> para seguir o total do mês (participou de tudo). Digite um número só para quem participou menos. Os parâmetros ficam gravados neste mês: mudar o padrão em Config não altera meses já abertos.</p>
+    <p class="small muted" style="margin:10px 0 0">Primeiro marque aqui os dias em que teve ximboca e café no mês. Depois, na tabela, clique na ximboca ou no café de cada pessoa para marcar os dias em que ela participou. Quem participou de todos paga o valor cheio do mês. Os parâmetros ficam gravados neste mês: mudar o padrão em Config não altera meses já abertos.</p>
   </details></div>`;
   let rows='';
   for(const[g,t]of GRUPOS){
@@ -365,10 +387,15 @@ function vMes(){
     <div class="kpi"><div class="l">Falta receber (vai como débito p/ ${mlabel(nextKey(k))})</div><div class="v ${A.restante>0?'neg':''}">${brl(A.restante)}</div></div>
   </div>${par}
   <div class="card" style="padding:0"><div class="tw"><table class="mt"><thead><tr>
-    <th>Trigrama</th><th class="n">Ximboca<br><span style="font-weight:400">qtd</span></th><th class="n">Aluguel<br><span style="font-weight:400">dias</span></th><th class="n">Café<br><span style="font-weight:400">dias</span></th><th class="n">Teto zero</th><th class="n">Evento / outros</th><th class="n">RP</th><th class="n">Débito</th><th class="n">Crédito</th><th class="n">Total</th><th class="n">Pago</th><th class="n">Restante</th><th></th></tr></thead>
+    <th>Trigrama</th><th class="n">Ximboca<br><span style="font-weight:400">dias</span></th><th class="n">Aluguel<br><span style="font-weight:400">dias</span></th><th class="n">Café<br><span style="font-weight:400">dias</span></th><th class="n">Teto zero</th><th class="n">Evento / outros</th><th class="n">RP</th><th class="n">Débito</th><th class="n">Crédito</th><th class="n">Total</th><th class="n">Pago</th><th class="n">Restante</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div></div>
   <div class="row noprint">${fora.length?`<select id="addM"><option value="">Incluir associado neste mês…</option>${fora.map(m=>`<option value="${m.id}">${esc(m.trig)} — ${esc(m.nome)}</option>`).join('')}</select><button class="btn" onclick="incluir('${k}')">Incluir</button>`:''}
     <span class="grow"></span><button class="btn pri" onclick="dlgPdf('${k}')">Gerar PDF</button>${M.ordem.every(id=>!M.linhas[id].pagamentos.length)?`<button class="btn dan" onclick="apagarMes('${k}')">Excluir mês</button>`:''}</div>`;
+}
+function diaCell(k,id,t,ovk,q,tot,val){
+  const L=S.meses[k].linhas[id];
+  if(L.ov[ovk]!=null)return`<td class="n"><div class="cell"><span class="val hi">${num(val)}</span><span class="tag" title="valor fixado manualmente — ajuste em ⋯">manual</span></div></td>`;
+  return`<td class="n"><div class="cell"><button class="dbtn ${q===tot&&tot?'full':''}" data-fid="${t}${id}" title="Escolher dias" onclick="dlgDias('${k}','${id}','${t}')">📅 ${q}/${tot}</button><span class="val">${num(val)}</span></div></td>`;
 }
 function qtdCell(k,id,campo,ovk,q,val,mx){
   const L=S.meses[k].linhas[id];
@@ -380,9 +407,9 @@ function linhaMes(k,id){
   const m=mem(id),L=S.meses[k].linhas[id],r=calc(k,id),p=S.meses[k].params;
   const st=r.total<=0&&r.pago===0?'':r.restante<=0.009?(r.restante<-0.009?'<span class="tag ok">crédito</span>':'<span class="tag ok">pago</span>'):r.pago>0?'<span class="tag">parcial</span>':'';
   return`<tr class="${r.restante<=0.009&&r.total>0?'paid':''}"><td><span class="trig">${esc(m.trig)}</span> <span class="small muted">${esc(m.posto)}</span> ${st}</td>
-    ${qtdCell(k,id,'xP','ximboca',p.ximbocas,r.x,p.quintas)}
+    ${diaCell(k,id,'x','ximboca',r.xQ,p.xDiasMes.length,r.x)}
     ${qtdCell(k,id,'dias','aluguel',p.diasMes,r.a,p.diasMes)}
-    ${qtdCell(k,id,'cD','cafe',p.cafes,r.c,p.diasUteis)}
+    ${diaCell(k,id,'c','cafe',r.cQ,p.cDiasMes.length,r.c)}
     ${moneyCell(id,'teto',L.teto||'','0,00')}${moneyCell(id,'evento',L.evento||'','0,00')}
     <td class="n">${r.rp?`<a href="#rp" onclick="selRp='${k}'">${num(r.rp)}</a>`:'<span class="muted">0,00</span>'}</td>
     ${moneyCell(id,'debito',L.debito,num(r.dAuto))}${moneyCell(id,'credito',L.credito,num(r.cAuto))}
@@ -416,7 +443,7 @@ function pagar(k,id){const v=nv($('#pgV').value),d=$('#pgD').value||today();if(!
   L.pagamentos.push(pg);save();fechar();render();toast('Pagamento de '+m.trig+' registrado')}
 function cobranca(k,id){const m=mem(id),r=calc(k,id),p=S.meses[k].params,c=S.config;
   const it=[];const add=(t,v)=>{if(Math.abs(v)>0.004)it.push(`• ${t}: ${brl(v)}`)};
-  add(`Ximboca (${r.xQ}x)`,r.x);add(`Aluguel (${r.dQ} dias)`,r.a);add(`Café da manhã (${r.cQ} dias)`,r.c);add('Teto zero',r.teto);add('Evento / outros',r.evento);
+  add(`Ximboca (${r.xQ}x${r.xQ?': dias '+r.xL.join(', '):''})`,r.x);add(`Aluguel (${r.dQ} dias)`,r.a);add(`Café da manhã (${r.cQ} dia${r.cQ===1?'':'s'})`,r.c);add('Teto zero',r.teto);add('Evento / outros',r.evento);
   const comp=S.compras.filter(q=>q.memberId===id&&q.data&&q.data.slice(0,7)===k);
   if(comp.length){it.push(`• RP: ${brl(r.rp)}`);comp.forEach(q=>it.push(`   - ${fdata(q.data)} ${(q.productId&&prod(q.productId)?prod(q.productId).nome:'')+(q.descricao?' '+q.descricao:'')}${(q.qtd||1)>1?' x'+q.qtd:''}: ${brl(q.valor*(q.qtd||1))}`))}
   add('Débito do mês anterior',r.deb);if(r.cred)it.push(`• Crédito: −${brl(r.cred)}`);
@@ -427,7 +454,7 @@ function dlgLinha(k,id){const m=mem(id),L=S.meses[k].linhas[id],r=calc(k,id);
   abrir(`<div class="dh">${esc(m.trig)} — ${mlabel(k)} <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
   <div><b>Pagamentos</b>${pgs?`<table style="margin-top:6px">${pgs}</table>`:'<div class="small muted">Nenhum pagamento.</div>'}</div>
   <div><b>Valores fixos (sobrepõe o cálculo)</b><div class="small muted">Deixe em branco para calcular automaticamente.</div>
-  <div class="g3" style="margin-top:6px"><label class="f">Ximboca R$<input id="ovx" type="number" step="0.01" value="${L.ov.ximboca??''}" placeholder="${num(r2(precoX(S.meses[k].params)*r.xQ))}"></label>
+  <div class="g3" style="margin-top:6px"><label class="f">Ximboca R$<input id="ovx" type="number" step="0.01" value="${L.ov.ximboca??''}" placeholder="auto"></label>
   <label class="f">Aluguel R$<input id="ova" type="number" step="0.01" value="${L.ov.aluguel??''}" placeholder="auto"></label>
   <label class="f">Café R$<input id="ovc" type="number" step="0.01" value="${L.ov.cafe??''}" placeholder="auto"></label></div>
   <div class="row" style="margin-top:8px"><button class="btn sm" onclick="salvarOv('${k}','${id}')">Salvar valores fixos</button></div></div>
@@ -573,6 +600,12 @@ function exportar(){S.ultimoBackup=new Date().toISOString();save();
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='pampa-financas-backup-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);render();toast('Backup exportado')}
 $('#fileIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=()=>{try{const d=JSON.parse(rd.result);if(d.app!=='pampa-financas')throw new Error('Arquivo não é um backup deste app');
+    if(d.tipo==='patrocinios'||!Array.isArray(d.members)){
+      if(Array.isArray(d.patrocinios)){const novos=d.patrocinios.filter(p=>!S.patrocinios.some(q=>q.empresa===p.empresa&&q.data===p.data&&q.valor===p.valor));
+        if(confirm('Este arquivo tem só patrocínios. Adicionar '+novos.length+' patrocínio(s) sem mexer no resto?')){novos.forEach(p=>S.patrocinios.push({...p,id:uid('pt')}));save();render();toast(novos.length+' patrocínio(s) adicionados')}
+        e.target.value='';return}
+      throw new Error('o arquivo não é um backup completo (não tem associados)')}
+    if(!d.members.length&&S.members.length)throw new Error('o arquivo não tem nenhum associado; importar apagaria os seus dados');
     const resumo=`${(d.members||[]).length} associados, ${(d.compras||[]).length} compras, ${(d.fluxo||[]).length} lançamentos, ${Object.keys(d.meses||{}).length} meses`;
     if((S.members.length||S.fluxo.length)&&!confirm('Substituir TODOS os dados atuais por este backup?\n('+resumo+')'))return;
     S=normalize(d);S.ultimoBackup=S.ultimoBackup||new Date().toISOString();save();selMes=null;render();toast('Importado: '+resumo)}catch(err){alert('Não foi possível importar: '+err.message)}e.target.value=''};rd.readAsText(f)});
@@ -660,32 +693,70 @@ function vPatro(){
    <button class="btn" onclick="$('#patIn').click()">Importar lista (.json)</button><input type="file" id="patIn" accept=".json" hidden onchange="importPatro(this)"></div>
   <div class="kpis"><div class="kpi"><div class="l">Total recebido</div><div class="v pos">${brl(tot)}</div></div>
    <div class="kpi"><div class="l">Empresas</div><div class="v">${new Set(patAtivos().map(p=>p.empresa)).size}</div></div>
+   <div class="kpi"><div class="l">Recibos pendentes</div><div class="v ${patAtivos().some(p=>!p.recibo)?'neg':'pos'}">${patAtivos().filter(p=>!p.recibo).length}</div><div class="s">de ${patAtivos().length} patrocínio(s)</div></div>
    ${dev?`<div class="kpi"><div class="l">Devolvido (fora do total)</div><div class="v muted">${brl(dev)}</div></div>`:''}</div>
   <div class="card"><h3>Novo patrocínio</h3><div class="row">
    <label class="f grow">Empresa<input id="ptE" list="ptSug" placeholder="Nome da empresa"></label><datalist id="ptSug">${emps.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
    <label class="f">Data<input type="date" id="ptD" value="${today()}"></label>
    <label class="f">Valor<input type="number" step="0.01" id="ptV" style="width:120px"></label>
    <label class="f grow">Observação<input id="ptO" placeholder="opcional (ex.: 2ª parcela)"></label>
+   <label class="row small" style="gap:5px;align-items:center;padding-bottom:8px"><input type="checkbox" id="ptR"> Recibo feito</label>
    <button class="btn pri" onclick="addPatro()">Adicionar</button></div></div>
-  <div class="card" style="padding:0">${lista.length?`<div class="tw"><table><thead><tr><th>#</th><th>Empresa</th><th>Data</th><th class="n">Valor</th><th>Observação</th><th></th></tr></thead><tbody>
-   ${lista.map((p,i)=>`<tr style="cursor:pointer;${p.devolvido?'opacity:.6':''}" onclick="dlgPatro('${p.id}')"><td class="muted">${lista.length-i}</td><td><b>${esc(p.empresa)}</b> ${p.devolvido?`<span class="tag bad">devolvido ${fdata(p.dataDevolucao)}</span>`:''}</td><td>${fdata(p.data)}</td><td class="n" style="${p.devolvido?'text-decoration:line-through':''}">${num(p.valor)}</td><td class="small muted">${esc(p.obs)}</td><td class="small muted">editar</td></tr>`).join('')}
-   <tr class="sub"><td></td><td>Total</td><td></td><td class="n">${num(tot)}</td><td colspan="2"></td></tr></tbody></table></div>`:'<div class="empty">Nenhum patrocínio cadastrado. Adicione acima ou importe a lista.</div>'}</div>`;
+  <div class="card" style="padding:0">${lista.length?`<div class="tw"><table><thead><tr><th>#</th><th>Empresa</th><th>Data</th><th class="n">Valor</th><th style="text-align:center">Recibo</th><th>Observação</th><th></th></tr></thead><tbody>
+   ${lista.map((p,i)=>`<tr style="cursor:pointer;${p.devolvido?'opacity:.6':''}" onclick="dlgPatro('${p.id}')"><td class="muted">${lista.length-i}</td><td><b>${esc(p.empresa)}</b> ${p.devolvido?`<span class="tag bad">devolvido ${fdata(p.dataDevolucao)}</span>`:''}</td><td>${fdata(p.data)}</td><td class="n" style="${p.devolvido?'text-decoration:line-through':''}">${num(p.valor)}</td><td style="text-align:center" onclick="event.stopPropagation()"><label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" ${p.recibo?'checked':''} onchange="setRecibo('${p.id}',this.checked)"><span class="tag ${p.recibo?'ok':'bad'}">${p.recibo?'feito':'pendente'}</span></label></td><td class="small muted">${esc(p.obs)}</td><td class="small muted">editar</td></tr>`).join('')}
+   <tr class="sub"><td></td><td>Total</td><td></td><td class="n">${num(tot)}</td><td colspan="3"></td></tr></tbody></table></div>`:'<div class="empty">Nenhum patrocínio cadastrado. Adicione acima ou importe a lista.</div>'}</div>`;
 }
-function addPatro(){const p={id:uid('pt'),empresa:$('#ptE').value.trim().toUpperCase(),data:$('#ptD').value,valor:nv($('#ptV').value),obs:$('#ptO').value.trim(),devolvido:false,dataDevolucao:null};
+function setRecibo(id,v){S.patrocinios.find(x=>x.id===id).recibo=v;save();render()}
+function addPatro(){const p={id:uid('pt'),empresa:$('#ptE').value.trim().toUpperCase(),data:$('#ptD').value,valor:nv($('#ptV').value),obs:$('#ptO').value.trim(),recibo:$('#ptR').checked,devolvido:false,dataDevolucao:null};
   if(!p.empresa||!p.data||!p.valor){alert('Preencha empresa, data e valor');return}S.patrocinios.push(p);save();render();toast('Patrocínio adicionado')}
 function dlgPatro(id){const p=S.patrocinios.find(x=>x.id===id);
   abrir(`<div class="dh">Editar patrocínio <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
   <label class="f">Empresa<input id="peE" value="${esc(p.empresa)}"></label>
   <div class="g2"><label class="f">Data<input type="date" id="peD" value="${p.data||''}"></label><label class="f">Valor<input type="number" step="0.01" id="peV" value="${p.valor}"></label></div>
   <label class="f">Observação<input id="peO" value="${esc(p.obs||'')}"></label>
+  <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="peR" ${p.recibo?'checked':''}> Recibo feito</label>
   <div class="g2"><label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="peX" ${p.devolvido?'checked':''}> Foi devolvido</label><label class="f">Data da devolução<input type="date" id="peXD" value="${p.dataDevolucao||''}"></label></div>
   </div><div class="df"><button class="btn dan" onclick="delPatro('${id}')">Excluir</button><span class="grow"></span><button class="btn" onclick="fechar()">Cancelar</button><button class="btn pri" onclick="salvarPatro('${id}')">Salvar</button></div>`)}
-function salvarPatro(id){const p=S.patrocinios.find(x=>x.id===id);Object.assign(p,{empresa:$('#peE').value.trim().toUpperCase(),data:$('#peD').value,valor:nv($('#peV').value)||0,obs:$('#peO').value.trim(),devolvido:$('#peX').checked,dataDevolucao:$('#peX').checked?($('#peXD').value||null):null});save();fechar();render()}
+function salvarPatro(id){const p=S.patrocinios.find(x=>x.id===id);Object.assign(p,{empresa:$('#peE').value.trim().toUpperCase(),data:$('#peD').value,valor:nv($('#peV').value)||0,obs:$('#peO').value.trim(),recibo:$('#peR').checked,devolvido:$('#peX').checked,dataDevolucao:$('#peX').checked?($('#peXD').value||null):null});save();fechar();render()}
 function delPatro(id){if(!confirm('Excluir este patrocínio?'))return;S.patrocinios=S.patrocinios.filter(x=>x.id!==id);save();fechar();render()}
 function importPatro(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const d=JSON.parse(rd.result);const l=d.patrocinios;if(!Array.isArray(l))throw new Error('arquivo sem lista de patrocínios');
   const novos=l.filter(p=>!S.patrocinios.some(q=>q.empresa===p.empresa&&q.data===p.data&&q.valor===p.valor));
   if(!confirm(`Adicionar ${novos.length} patrocínio(s)? (${l.length-novos.length} já existiam e serão ignorados)`))return;
   novos.forEach(p=>S.patrocinios.push({...p,id:uid('pt')}));save();render();toast(novos.length+' patrocínio(s) importados')}catch(e){alert('Não foi possível importar: '+e.message)}inp.value=''};rd.readAsText(f)}
+
+
+/* =================== CALENDÁRIO DE DIAS (ximboca / café) =================== */
+let CAL=null;
+const TIPO={x:{nome:'Ximboca',mesK:'xDiasMes',linK:'xDias',preco:precoX},c:{nome:'Café da manhã',mesK:'cDiasMes',linK:'cDias',preco:precoCafe}};
+function gradeCal(k,sel,habil){const[y,m]=ym(k),n=diasMes(k),ini=new Date(y,m-1,1).getDay();
+  let h=['D','S','T','Q','Q','S','S'].map(w=>`<div class="wd">${w}</div>`).join('');for(let i=0;i<ini;i++)h+='<span></span>';
+  for(let d=1;d<=n;d++){const ok=!habil||habil.includes(d);h+=`<button data-d="${d}" class="${sel.has(d)?'on':''} ${habil&&ok?'ev':''}" ${ok?'':'disabled'} onclick="calTog(${d},this)">${d}</button>`}
+  return`<div class="cal">${h}</div>`}
+function calTog(d,b){CAL.sel.has(d)?CAL.sel.delete(d):CAL.sel.add(d);b.classList.toggle('on');calResumo()}
+function calTodos(v){const lst=CAL.habil||[];CAL.sel=new Set(v?lst:[]);dlg.querySelectorAll('.cal button[data-d]').forEach(b=>b.classList.toggle('on',CAL.sel.has(+b.dataset.d)));calResumo()}
+function calResumo(){const e=$('#calRes');if(!e)return;const T=TIPO[CAL.t],p=S.meses[CAL.k].params,n=CAL.sel.size;
+  e.innerHTML=CAL.id?`<b>${n}</b> de ${CAL.habil.length} dia(s) · <b>${brl(r2(T.preco(p)*n))}</b>`:`<b>${n}</b> dia(s) no mês → ${brl(n?(CAL.t==='x'?p.ximbocaMensal:p.cafeMensal)/n:0)} por dia`}
+function dlgDias(k,id,t){const p=S.meses[k].params,L=S.meses[k].linhas[id],T=TIPO[t],m=mem(id);
+  CAL={k,id,t,habil:p[T.mesK].slice(),sel:new Set(t==='x'?diasX(p,L):diasC(p,L))};
+  const ord=S.meses[k].ordem,prox=ord[ord.indexOf(id)+1];
+  abrir(`<div class="dh">${T.nome} — ${esc(m.trig)} · ${mlabel(k)} <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
+  <div class="small muted">Marque os dias em que <b>${esc(m.trig)}</b> participou. Só aparecem liberados os dias em que teve ${T.nome.toLowerCase()} no mês.</div>
+  ${CAL.habil.length?gradeCal(k,CAL.sel,CAL.habil):'<div class="empty">Nenhum dia de '+T.nome.toLowerCase()+' marcado neste mês. Ajuste nos parâmetros do mês.</div>'}
+  <div class="row" style="justify-content:space-between"><div id="calRes"></div><div class="row"><button class="btn sm" onclick="calTodos(1)">Todos</button><button class="btn sm" onclick="calTodos(0)">Nenhum</button></div></div>
+  </div><div class="df"><button class="btn" onclick="fechar()">Cancelar</button>${prox?`<button class="btn" onclick="salvarDias(1)">Salvar e ir p/ ${esc(mem(prox).trig)} →</button>`:''}<button class="btn pri" onclick="salvarDias(0)">Salvar</button></div>`);
+  calResumo()}
+function salvarDias(prox){const{k,id,t}=CAL,M=S.meses[k],L=M.linhas[id],p=M.params,T=TIPO[t];
+  const arr=[...CAL.sel].sort((a,b)=>a-b);L[T.linK]=arr.length===p[T.mesK].length?null:arr;save();
+  const nx=M.ordem[M.ordem.indexOf(id)+1];fechar();render();if(prox&&nx)dlgDias(k,nx,t)}
+function dlgDiasMes(k,t){const p=S.meses[k].params,T=TIPO[t];
+  CAL={k,id:null,t,habil:null,sel:new Set(p[T.mesK])};
+  abrir(`<div class="dh">Dias de ${T.nome.toLowerCase()} — ${mlabel(k)} <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
+  <div class="small muted">Marque os dias em que teve ${T.nome.toLowerCase()} neste mês. O valor do mês é dividido por esses dias.</div>
+  ${gradeCal(k,CAL.sel,null)}<div id="calRes"></div>
+  <div class="row"><button class="btn sm" onclick="calPadrao('${t}')">${t==='x'?'Todas as quintas':'Todos os dias úteis'}</button><button class="btn sm" onclick="CAL.habil=null;CAL.sel=new Set();dlg.querySelectorAll('.cal button').forEach(b=>b.classList.remove('on'));calResumo()">Limpar</button></div>
+  </div><div class="df"><button class="btn" onclick="fechar()">Cancelar</button><button class="btn pri" onclick="salvarDiasMes()">Salvar</button></div>`);calResumo()}
+function calPadrao(t){const d=diasDaSemana(CAL.k,t==='x'?w=>w===4:w=>w>0&&w<6);CAL.sel=new Set(d);dlg.querySelectorAll('.cal button[data-d]').forEach(b=>b.classList.toggle('on',CAL.sel.has(+b.dataset.d)));calResumo()}
+function salvarDiasMes(){const{k,t}=CAL,p=S.meses[k].params,T=TIPO[t];p[T.mesK]=[...CAL.sel].sort((a,b)=>a-b);save();fechar();render()}
 
 /* =================== início =================== */
 ['logoTop','logoLogin'].forEach(i=>$('#'+i).src=IMG.emb);['verTop','verLogin'].forEach(i=>$('#'+i).textContent=APP_VERSAO);
