@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Finanças Pampa V6</title>
+<title>Finanças Pampa V7</title>
 <style>
 :root{
   --bg:#f4f5f7; --card:#fff; --ink:#1b2230; --muted:#6b7385; --line:#e3e6ec;
@@ -154,7 +154,7 @@ const FIRESTORE_DOC = ["pampaFinancas", "dados"];     // coleção / documento
 const CLOUD = !!FIREBASE_CONFIG.apiKey;
 window.FIREBASE_CONFIG=FIREBASE_CONFIG;window.FIRESTORE_DOC=FIRESTORE_DOC;window.CLOUD=CLOUD;
 /* =================== utilidades =================== */
-const APP_VERSAO='V6';
+const APP_VERSAO='V7';
 const KEY='pampaFinancas.v1';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const CLASSES=['CMT','OPR','IN','PMO','PFO','EXT','EFT'];
@@ -237,8 +237,8 @@ const mem=id=>S.members.find(m=>m.id===id);
 const prod=id=>S.products.find(p=>p.id===id);
 function faixa(m){if(grupo(m)==='EXT')return'EXT';if(P_OF.includes(m.posto))return'OF';if(P_SD.includes(m.posto))return'SD';if(P_GRAD.includes(m.posto))return'GRAD';return grupo(m)==='OF'?'OF':'GRAD'}
 const FAIXA_TXT={OF:'Oficial',GRAD:'SO/Sgt/Cb',SD:'Soldado',EXT:'Externo'};
-const precoX=p=>p.xDiasMes.length?p.ximbocaMensal/p.xDiasMes.length:0;
-const precoCafe=p=>p.cDiasMes.length?p.cafeMensal/p.cDiasMes.length:0;
+const precoX=p=>p.quintas?p.ximbocaMensal/p.quintas:0;          // valor do mês ÷ quintas do mês
+const precoCafe=p=>p.diasUteis?p.cafeMensal/p.diasUteis:0;      // valor do mês ÷ dias úteis do mês
 const diasX=(p,L)=>L.xDias==null?p.xDiasMes:L.xDias.filter(d=>p.xDiasMes.includes(d)).sort((a,b)=>a-b);
 const diasC=(p,L)=>L.cDias==null?p.cDiasMes:L.cDias.filter(d=>p.cDiasMes.includes(d)).sort((a,b)=>a-b);
 function rpDoMes(k,mid){return S.compras.filter(c=>c.memberId===mid&&c.data&&c.data.slice(0,7)===k).reduce((s,c)=>s+(c.valor*(c.qtd||1)),0)}
@@ -357,20 +357,22 @@ function vMes(){
   const par=`<div class="card"><details class="params" ${M.importado?'':'open'}><summary>Parâmetros de ${mlabel(k)} ${M.importado?'<span class="tag n">valores importados da planilha</span>':''}</summary>
     <div class="pgrid">
       <div class="pbox"><div class="t">Ximboca — valor do mês</div>R$ <input type="number" step="0.01" style="width:80px" value="${p.ximbocaMensal}" onchange="setP('ximbocaMensal',this.value)">
-        <div class="x">${p.xDiasMes.length} ximboca(s) no mês → <b>${brl(precoX(p))}</b> cada</div>
+        <div class="x">÷ ${p.quintas} quintas no mês = <b>${brl(precoX(p))}</b> por ximboca</div>
+        <div class="x">Dias que teve ximboca:</div>
         <div class="chips">${p.xDiasMes.map(d=>`<b>${d}</b>`).join('')||'<span class="small muted">nenhum dia</span>'}</div>
-        <button class="btn sm" onclick="dlgDiasMes('${k}','x')">Escolher dias de ximboca</button></div>
+        <button class="btn sm" onclick="dlgDiasMes('${k}','x')">Alterar dias de ximboca</button></div>
       <div class="pbox"><div class="t">Café da manhã — valor do mês</div>R$ <input type="number" step="0.01" style="width:80px" value="${p.cafeMensal}" onchange="setP('cafeMensal',this.value)">
-        <div class="x">${p.cDiasMes.length} dia(s) com café → <b>${brl(precoCafe(p))}</b> por dia</div>
+        <div class="x">÷ <input type="number" min="1" style="width:52px" value="${p.diasUteis}" onchange="setP('diasUteis',this.value)" title="dias úteis do mês"> dias úteis = <b>${brl(precoCafe(p))}</b> por dia</div>
+        <div class="x">Dias que teve café (${p.cDiasMes.length}):</div>
         <div class="chips" style="max-height:48px;overflow:hidden">${p.cDiasMes.map(d=>`<b>${d}</b>`).join('')||'<span class="small muted">nenhum dia</span>'}</div>
-        <button class="btn sm" onclick="dlgDiasMes('${k}','c')">Escolher dias com café</button></div>
+        <button class="btn sm" onclick="dlgDiasMes('${k}','c')">Alterar dias com café</button></div>
       <div class="pbox"><div class="t">Aluguel (mês cheio = ${p.diasMes} dias)</div>
         <div class="x">Oficial R$ <input type="number" step="0.01" style="width:56px" value="${p.aluguel.OF}" onchange="setAl('OF',this.value)"></div>
         <div class="x">SO/Sgt/Cb R$ <input type="number" step="0.01" style="width:56px" value="${p.aluguel.GRAD}" onchange="setAl('GRAD',this.value)"></div>
         <div class="x">Soldado R$ <input type="number" step="0.01" style="width:56px" value="${p.aluguel.SD}" onchange="setAl('SD',this.value)"> · Externo R$ <input type="number" step="0.01" style="width:56px" value="${p.aluguel.EXT}" onchange="setAl('EXT',this.value)"></div></div>
     </div>
-    <p class="small muted" style="margin:10px 0 0">Primeiro marque aqui os dias em que teve ximboca e café no mês. Depois, na tabela, clique na ximboca ou no café de cada pessoa para marcar os dias em que ela participou. Quem participou de todos paga o valor cheio do mês. Os parâmetros ficam gravados neste mês: mudar o padrão em Config não altera meses já abertos.</p>
-  </details></div>`;
+    <p class="small muted" style="margin:10px 0 0">O valor por dia é fixo no mês: ximboca = valor do mês ÷ quintas do mês; café = valor do mês ÷ dias úteis do mês. Cada pessoa paga esse valor × os dias que participou (clique no 📅 da pessoa na tabela). Os “dias que teve” só definem quais dias aparecem liberados no calendário. Os parâmetros ficam gravados neste mês: mudar o padrão em Config não altera meses já abertos.</p>
+  </details></div>${temManual(k)?`<div class="card" style="border-color:var(--accent);background:#fffaf0;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="grow">Neste mês, ximboca e café ainda estão com os <b>valores fixos que vieram da planilha</b> (marcados como “manual”). Para marcar os dias no calendário, libere o mês: cada pessoa começa com uma estimativa de dias e você ajusta no 📅. Também dá para liberar uma pessoa só, clicando no “📅 manual” dela.</div><button class="btn pri" onclick="liberarCal('${k}')">Usar o calendário neste mês</button></div>`:''}`;
   let rows='';
   for(const[g,t]of GRUPOS){
     const ids=M.ordem.filter(id=>mem(id)&&grupo(mem(id))===g);if(!ids.length)continue;
@@ -394,7 +396,7 @@ function vMes(){
 }
 function diaCell(k,id,t,ovk,q,tot,val){
   const L=S.meses[k].linhas[id];
-  if(L.ov[ovk]!=null)return`<td class="n"><div class="cell"><span class="val hi">${num(val)}</span><span class="tag" title="valor fixado manualmente — ajuste em ⋯">manual</span></div></td>`;
+  if(L.ov[ovk]!=null)return`<td class="n"><div class="cell"><button class="dbtn" title="Valor manual — clique para marcar os dias" onclick="dlgDias('${k}','${id}','${t}')">📅 manual</button><span class="val hi">${num(val)}</span></div></td>`;
   return`<td class="n"><div class="cell"><button class="dbtn ${q===tot&&tot?'full':''}" data-fid="${t}${id}" title="Escolher dias" onclick="dlgDias('${k}','${id}','${t}')">📅 ${q}/${tot}</button><span class="val">${num(val)}</span></div></td>`;
 }
 function qtdCell(k,id,campo,ovk,q,val,mx){
@@ -704,7 +706,7 @@ function vPatro(){
    <button class="btn pri" onclick="addPatro()">Adicionar</button></div></div>
   <div class="card" style="padding:0">${lista.length?`<div class="tw"><table><thead><tr><th>#</th><th>Empresa</th><th>Data</th><th class="n">Valor</th><th style="text-align:center">Recibo</th><th>Observação</th><th></th></tr></thead><tbody>
    ${lista.map((p,i)=>`<tr style="cursor:pointer;${p.devolvido?'opacity:.6':''}" onclick="dlgPatro('${p.id}')"><td class="muted">${lista.length-i}</td><td><b>${esc(p.empresa)}</b> ${p.devolvido?`<span class="tag bad">devolvido ${fdata(p.dataDevolucao)}</span>`:''}</td><td>${fdata(p.data)}</td><td class="n" style="${p.devolvido?'text-decoration:line-through':''}">${num(p.valor)}</td><td style="text-align:center" onclick="event.stopPropagation()"><label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" ${p.recibo?'checked':''} onchange="setRecibo('${p.id}',this.checked)"><span class="tag ${p.recibo?'ok':'bad'}">${p.recibo?'feito':'pendente'}</span></label></td><td class="small muted">${esc(p.obs)}</td><td class="small muted">editar</td></tr>`).join('')}
-   <tr class="sub"><td></td><td>Total</td><td></td><td class="n">${num(tot)}</td><td colspan="3"></td></tr></tbody></table></div>`:'<div class="empty">Nenhum patrocínio cadastrado. Adicione acima ou importe a lista.</div>'}</div>`;
+   <tr class="sub"><td></td><td>Total</td><td></td><td class="n">${num(tot)}</td><td colspan="3"></td></tr></tbody></table></div>`:`<div class="empty">Nenhum patrocínio cadastrado.<br><br><button class="btn pri" onclick="$('#patIn').click()">Carregar patrocínios de um arquivo…</button><div class="small muted" style="margin-top:8px">Pode escolher o <b>pampa-banco-completo.json</b>: só os patrocínios são adicionados, o resto não é alterado.</div></div>`}</div>`;
 }
 function setRecibo(id,v){S.patrocinios.find(x=>x.id===id).recibo=v;save();render()}
 function addPatro(){const p={id:uid('pt'),empresa:$('#ptE').value.trim().toUpperCase(),data:$('#ptD').value,valor:nv($('#ptV').value),obs:$('#ptO').value.trim(),recibo:$('#ptR').checked,devolvido:false,dataDevolucao:null};
@@ -735,27 +737,36 @@ function gradeCal(k,sel,habil){const[y,m]=ym(k),n=diasMes(k),ini=new Date(y,m-1,
 function calTog(d,b){CAL.sel.has(d)?CAL.sel.delete(d):CAL.sel.add(d);b.classList.toggle('on');calResumo()}
 function calTodos(v){const lst=CAL.habil||[];CAL.sel=new Set(v?lst:[]);dlg.querySelectorAll('.cal button[data-d]').forEach(b=>b.classList.toggle('on',CAL.sel.has(+b.dataset.d)));calResumo()}
 function calResumo(){const e=$('#calRes');if(!e)return;const T=TIPO[CAL.t],p=S.meses[CAL.k].params,n=CAL.sel.size;
-  e.innerHTML=CAL.id?`<b>${n}</b> de ${CAL.habil.length} dia(s) · <b>${brl(r2(T.preco(p)*n))}</b>`:`<b>${n}</b> dia(s) no mês → ${brl(n?(CAL.t==='x'?p.ximbocaMensal:p.cafeMensal)/n:0)} por dia`}
+  e.innerHTML=CAL.id?`<b>${n}</b> dia(s) × ${brl(T.preco(p))} = <b>${brl(r2(T.preco(p)*n))}</b>`:`<b>${n}</b> dia(s) com ${T.nome.toLowerCase()} · valor por dia continua ${brl(T.preco(p))}`}
 function dlgDias(k,id,t){const p=S.meses[k].params,L=S.meses[k].linhas[id],T=TIPO[t],m=mem(id);
-  CAL={k,id,t,habil:p[T.mesK].slice(),sel:new Set(t==='x'?diasX(p,L):diasC(p,L))};
+  const ovk=t==='x'?'ximboca':'cafe',temOv=L.ov[ovk]!=null;
+  CAL={k,id,t,habil:p[T.mesK].slice(),sel:new Set(temOv?estimaDias(p,t,L.ov[ovk]):(t==='x'?diasX(p,L):diasC(p,L))),ov:temOv};
   const ord=S.meses[k].ordem,prox=ord[ord.indexOf(id)+1];
   abrir(`<div class="dh">${T.nome} — ${esc(m.trig)} · ${mlabel(k)} <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
-  <div class="small muted">Marque os dias em que <b>${esc(m.trig)}</b> participou. Só aparecem liberados os dias em que teve ${T.nome.toLowerCase()} no mês.</div>
+  <div class="small muted">Marque os dias em que <b>${esc(m.trig)}</b> participou. ${brl(T.preco(p))} por dia.</div>
+  ${CAL.ov?`<div class="small" style="background:var(--soft-warn);padding:8px 10px;border-radius:8px">Este valor estava fixo em <b>${brl(L.ov[ovk])}</b> (veio da planilha). Ao salvar, passa a valer o calendário.</div>`:''}
   ${CAL.habil.length?gradeCal(k,CAL.sel,CAL.habil):'<div class="empty">Nenhum dia de '+T.nome.toLowerCase()+' marcado neste mês. Ajuste nos parâmetros do mês.</div>'}
   <div class="row" style="justify-content:space-between"><div id="calRes"></div><div class="row"><button class="btn sm" onclick="calTodos(1)">Todos</button><button class="btn sm" onclick="calTodos(0)">Nenhum</button></div></div>
   </div><div class="df"><button class="btn" onclick="fechar()">Cancelar</button>${prox?`<button class="btn" onclick="salvarDias(1)">Salvar e ir p/ ${esc(mem(prox).trig)} →</button>`:''}<button class="btn pri" onclick="salvarDias(0)">Salvar</button></div>`);
   calResumo()}
 function salvarDias(prox){const{k,id,t}=CAL,M=S.meses[k],L=M.linhas[id],p=M.params,T=TIPO[t];
-  const arr=[...CAL.sel].sort((a,b)=>a-b);L[T.linK]=arr.length===p[T.mesK].length?null:arr;save();
+  const arr=[...CAL.sel].sort((a,b)=>a-b);L[T.linK]=arr.length===p[T.mesK].length?null:arr;delete L.ov[t==='x'?'ximboca':'cafe'];save();
   const nx=M.ordem[M.ordem.indexOf(id)+1];fechar();render();if(prox&&nx)dlgDias(k,nx,t)}
 function dlgDiasMes(k,t){const p=S.meses[k].params,T=TIPO[t];
   CAL={k,id:null,t,habil:null,sel:new Set(p[T.mesK])};
   abrir(`<div class="dh">Dias de ${T.nome.toLowerCase()} — ${mlabel(k)} <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
-  <div class="small muted">Marque os dias em que teve ${T.nome.toLowerCase()} neste mês. O valor do mês é dividido por esses dias.</div>
+  <div class="small muted">Marque os dias em que teve ${T.nome.toLowerCase()} neste mês. Isso só define quais dias ficam liberados no calendário de cada pessoa; o valor por dia não muda.</div>
   ${gradeCal(k,CAL.sel,null)}<div id="calRes"></div>
   <div class="row"><button class="btn sm" onclick="calPadrao('${t}')">${t==='x'?'Todas as quintas':'Todos os dias úteis'}</button><button class="btn sm" onclick="CAL.habil=null;CAL.sel=new Set();dlg.querySelectorAll('.cal button').forEach(b=>b.classList.remove('on'));calResumo()">Limpar</button></div>
   </div><div class="df"><button class="btn" onclick="fechar()">Cancelar</button><button class="btn pri" onclick="salvarDiasMes()">Salvar</button></div>`);calResumo()}
 function calPadrao(t){const d=diasDaSemana(CAL.k,t==='x'?w=>w===4:w=>w>0&&w<6);CAL.sel=new Set(d);dlg.querySelectorAll('.cal button[data-d]').forEach(b=>b.classList.toggle('on',CAL.sel.has(+b.dataset.d)));calResumo()}
+function estimaDias(p,t,v){const lst=p[t==='x'?'xDiasMes':'cDiasMes'],pr=t==='x'?precoX(p):precoCafe(p);const n=pr?Math.min(lst.length,Math.max(0,Math.round(v/pr))):0;return lst.slice(0,n)}
+function temManual(k){return Object.values(S.meses[k].linhas).some(L=>L.ov.ximboca!=null||L.ov.cafe!=null)}
+function liberarCal(k){if(!confirm('Passar ximboca e café de '+mlabel(k)+' para o calendário?\nCada pessoa começa com uma estimativa de dias a partir do valor que estava na planilha. Depois é só ajustar no 📅 de cada um.'))return;
+  const M=S.meses[k],p=M.params;for(const L of Object.values(M.linhas)){
+    if(L.ov.ximboca!=null){const d=estimaDias(p,'x',L.ov.ximboca);L.xDias=d.length===p.xDiasMes.length?null:d;delete L.ov.ximboca}
+    if(L.ov.cafe!=null){const d=estimaDias(p,'c',L.ov.cafe);L.cDias=d.length===p.cDiasMes.length?null:d;delete L.ov.cafe}}
+  save();render();toast('Calendário liberado em '+mlabel(k))}
 function salvarDiasMes(){const{k,t}=CAL,p=S.meses[k].params,T=TIPO[t];p[T.mesK]=[...CAL.sel].sort((a,b)=>a-b);save();fechar();render()}
 
 /* =================== início =================== */
