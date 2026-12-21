@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Finanças Pampa</title>
+<title>Finanças Pampa V3</title>
 <style>
 :root{
   --bg:#f4f5f7; --card:#fff; --ink:#1b2230; --muted:#6b7385; --line:#e3e6ec;
@@ -17,7 +17,9 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui
 header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20}
 .hbar{display:flex;align-items:center;gap:16px;padding:10px 18px;max-width:1400px;margin:0 auto}
 .brand{font-weight:700;letter-spacing:.5px;white-space:nowrap}
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:40px;height:40px;border-radius:50%;background:#fff;object-fit:contain}
 .brand small{display:block;font-weight:400;opacity:.65;font-size:11px;letter-spacing:0}
+.ver{font-size:10px;font-weight:700;background:var(--accent);color:var(--navy);padding:1px 6px;border-radius:10px;vertical-align:middle;letter-spacing:.3px}
 nav{display:flex;gap:2px;overflow-x:auto;flex:1}
 nav button{background:none;border:0;color:#c9d2e3;padding:8px 12px;border-radius:8px;cursor:pointer;font:inherit;white-space:nowrap}
 nav button:hover{background:var(--navy2);color:#fff}
@@ -109,14 +111,14 @@ textarea{width:100%;min-height:150px;font-family:ui-monospace,Menlo,monospace;fo
 </head>
 <body>
 <header><div class="hbar">
-  <div class="brand">ESQUADRÃO PAMPA<small>Controle financeiro</small></div>
+  <div class="brand"><img id="logoTop" alt=""><div>ESQUADRÃO PAMPA <span class="ver" id="verTop"></span><small>Controle financeiro</small></div></div>
   <nav id="nav"></nav>
   <div class="bk" id="bk" title="Exportar backup"></div>
   <div class="sync" id="sync"></div>
 </div></header>
 <main id="app"></main>
 <div id="login"><div class="box">
-  <h1>ESQUADRÃO PAMPA</h1><p>Controle financeiro</p>
+  <img id="logoLogin" alt="" style="width:110px;height:110px;margin-bottom:10px"><h1>ESQUADRÃO PAMPA</h1><p>Controle financeiro · <b id="verLogin"></b></p>
   <button class="gbtn" onclick="window.cloudLogin&&window.cloudLogin()"><svg width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar com Google</button>
   <div id="loginMsg"></div></div></div>
 <dialog id="dlg"></dialog>
@@ -143,9 +145,11 @@ const FIRESTORE_DOC = ["pampaFinancas", "dados"];     // coleção / documento
 const CLOUD = !!FIREBASE_CONFIG.apiKey;
 window.FIREBASE_CONFIG=FIREBASE_CONFIG;window.FIRESTORE_DOC=FIRESTORE_DOC;window.CLOUD=CLOUD;
 /* =================== utilidades =================== */
+const APP_VERSAO='V3';
 const KEY='pampaFinancas.v1';
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const CLASSES=['CMD','OPR','IN','PMO','PFO','EXT','EFT'];
+const CLASSES=['CMT','OPR','IN','PMO','PFO','EXT','EFT'];
+const CLASSE_TXT={CMT:'Comandante',OPR:'Operações',IN:'Instrutor',PMO:'PMO',PFO:'PFO',EXT:'Oficial externo',EFT:'Efetivo'};
 const POSTOS=['CEL','TC','MJ','CP','1T','2T','ASP','SO','1S','2S','3S','CB','S1','S2'];
 const P_OF=['CEL','TC','MJ','CP','1T','2T','ASP'], P_GRAD=['SO','1S','2S','3S','CB'], P_SD=['S1','S2','SD'];
 const GRUPOS=[['OF','Oficiais do esquadrão'],['EXT','Oficiais externos'],['EFT','Efetivo']];
@@ -184,6 +188,7 @@ function normalize(d){
     m.params=m.params||paramsPadrao(k,d.config);m.ordem=m.ordem||[];m.linhas=m.linhas||{};
     for(const L of Object.values(m.linhas)){L.ov=L.ov||{};L.pagamentos=L.pagamentos||[];}
   }
+  (d.members||[]).forEach(m=>{if(m.classe==='CMD')m.classe='CMT'});
   return d;
 }
 function load(){try{const t=localStorage.getItem(KEY);S=normalize(t?JSON.parse(t):blank())}catch(e){console.error(e);S=blank()}}
@@ -502,20 +507,20 @@ let verInativos=false;
 function vMembros(){
   const ms=S.members.filter(m=>verInativos||m.ativo);
   let rows='';for(const[g,t]of GRUPOS){const l=ms.filter(m=>grupo(m)===g);if(!l.length)continue;rows+=`<tr class="grp"><td colspan="7">${t.toUpperCase()} (${l.length})</td></tr>`;
-    rows+=l.map(m=>`<tr style="cursor:pointer" onclick="dlgMembro('${m.id}')"><td>${esc(m.classe)}</td><td>${esc(m.posto)||'<span class="tag bad">sem posto</span>'}</td><td class="trig">${esc(m.trig)}</td><td>${esc(m.nome)||'<span class="muted">—</span>'}</td><td>${esc(m.saram)}</td><td class="small muted">${FAIXA_TXT[faixa(m)]} · ${brl(S.config.aluguel[faixa(m)])}</td><td>${m.ativo?'':'<span class="tag n">inativo</span>'}</td></tr>`).join('')}
-  return`<div class="row" style="justify-content:space-between;margin-bottom:14px"><div><h2>Associados</h2><p class="sub" style="margin:0">Classe define o grupo na cobrança; posto define a faixa do aluguel.</p></div>
+    rows+=l.map(m=>`<tr style="cursor:pointer" onclick="dlgMembro('${m.id}')"><td><b>${esc(m.classe)}</b> <span class="small muted">${m.classe==='PMO'||m.classe==='PFO'?'':esc(CLASSE_TXT[m.classe]||'')}</span></td><td>${esc(m.posto)||'<span class="tag bad">sem posto</span>'}</td><td class="trig">${esc(m.trig)}</td><td>${esc(m.nome)||'<span class="muted">—</span>'}</td><td>${esc(m.saram)}</td><td class="small muted">${FAIXA_TXT[faixa(m)]} · ${brl(S.config.aluguel[faixa(m)])}</td><td>${m.ativo?'':'<span class="tag n">inativo</span>'}</td></tr>`).join('')}
+  return`<div class="row" style="justify-content:space-between;margin-bottom:14px"><div><h2>Associados</h2><p class="sub" style="margin:0">Operacionalidade define o grupo na cobrança; posto define a faixa do aluguel.</p></div>
   <div class="row"><label class="small row" style="gap:5px;align-items:center"><input type="checkbox" ${verInativos?'checked':''} onchange="verInativos=this.checked;render()"> mostrar inativos</label><button class="btn pri" onclick="dlgMembro()">+ Novo associado</button></div></div>
-  <div class="card" style="padding:0"><div class="tw"><table><thead><tr><th>Classe</th><th>Posto</th><th>Trigrama/nome</th><th>Nome completo</th><th>SARAM</th><th>Aluguel</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">Nenhum associado. Importe o backup inicial em Config / Backup.</td></tr>'}</tbody></table></div></div>
+  <div class="card" style="padding:0"><div class="tw"><table><thead><tr><th>Operacionalidade</th><th>Posto</th><th>Trigrama/nome</th><th>Nome completo</th><th>SARAM</th><th>Aluguel</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="empty">Nenhum associado. Importe o backup inicial em Config / Backup.</td></tr>'}</tbody></table></div></div>
   <p class="small muted">Inativar alguém tira a pessoa dos próximos meses sem apagar o histórico.</p>`;
 }
 function dlgMembro(id){const m=id?mem(id):{classe:'EFT',posto:'',trig:'',nome:'',saram:'',ativo:true};
   abrir(`<div class="dh">${id?'Editar':'Novo'} associado <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
-  <div class="g3"><label class="f">Classe<select id="mC">${CLASSES.map(c=>`<option ${c===m.classe?'selected':''}>${c}</option>`).join('')}</select></label>
+  <div class="g3"><label class="f">Operacionalidade<select id="mC">${CLASSES.map(c=>`<option value="${c}" ${c===m.classe?'selected':''}>${c}${c==='PMO'||c==='PFO'?'':' — '+CLASSE_TXT[c]}</option>`).join('')}</select></label>
   <label class="f">Posto<select id="mP"><option value="">—</option>${POSTOS.map(c=>`<option ${c===m.posto?'selected':''}>${c}</option>`).join('')}</select></label>
   <label class="f">Trigrama / nome<input id="mT" value="${esc(m.trig)}" autofocus></label></div>
   <label class="f">Nome completo<input id="mN" value="${esc(m.nome)}"></label>
   <div class="g2"><label class="f">SARAM<input id="mS" value="${esc(m.saram)}"></label><label class="row small" style="gap:6px;align-items:center;margin-top:18px"><input type="checkbox" id="mA" ${m.ativo?'checked':''}> Ativo</label></div>
-  <div class="small muted">CMD, OPR, IN, PMO, PFO = oficiais do esquadrão · EXT = oficiais externos · EFT = efetivo.</div>
+  <div class="small muted">CMT, OPR, IN, PMO, PFO = oficiais do esquadrão · EXT = oficiais externos (não saem no PDF) · EFT = efetivo.</div>
   </div><div class="df">${id&&!usado(id)?`<button class="btn dan" onclick="delMembro('${id}')">Excluir</button>`:''}<span class="grow"></span><button class="btn" onclick="fechar()">Cancelar</button><button class="btn pri" onclick="salvarMembro('${id||''}')">Salvar</button></div>`)}
 const usado=id=>S.compras.some(c=>c.memberId===id)||Object.values(S.meses).some(M=>M.linhas[id]);
 function salvarMembro(id){const d={classe:$('#mC').value,posto:$('#mP').value,trig:$('#mT').value.trim().toUpperCase(),nome:$('#mN').value.trim().toUpperCase(),saram:$('#mS').value.trim(),ativo:$('#mA').checked};
@@ -576,10 +581,10 @@ const IMG={"emb": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAw
 
 /* =================== PDF DA COBRANÇA (igual à planilha) =================== */
 function dlgPdf(k){if(!k)return;const M=S.meses[k];
-  const temEv=M.ordem.some(id=>calc(k,id).evento);
+  const temEv=M.ordem.some(id=>mem(id)&&grupo(mem(id))!=='EXT'&&calc(k,id).evento);
   abrir(`<div class="dh">Gerar PDF — ${mlabel(k)} <button class="btn ic" onclick="fechar()">✕</button></div><div class="db">
-  <div class="small muted">Sai no mesmo modelo da planilha. Na janela de impressão, escolha <b>Salvar como PDF</b>.</div>
-  <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="pdO" checked> Página dos oficiais (esquadrão + externos)</label>
+  <div class="small muted">Sai no mesmo modelo da planilha (oficiais externos não entram). Na janela de impressão, escolha <b>Salvar como PDF</b>.</div>
+  <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="pdO" checked> Página dos oficiais do esquadrão</label>
   <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="pdE" checked> Página do efetivo</label>
   <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="pdEv" ${temEv?'checked':''}> Mostrar coluna EVENTO ${temEv?'':'<span class="muted">(vazia neste mês)</span>'}</label>
   <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="pdZ"> Esconder quem está com total zerado</label>
@@ -602,7 +607,7 @@ function gerarPdf(k){
   const pag=(corpo)=>`<table class="pl">${cab()}${corpo}</table>`;
   const pages=[];
   if(op.of){let b=sec('OFICIAIS ESQUADRÃO')+hdr('TRIGRAMA')+linhas('OF');
-    if(M.ordem.some(id=>mem(id)&&grupo(mem(id))==='EXT'))b+=sec('OFICIAIS EXTERNOS')+hdr('TRIGRAMA')+linhas('EXT');pages.push(pag(b))}
+    pages.push(pag(b))}
   if(op.ef)pages.push(pag(sec('EFETIVO')+hdr('NOME')+linhas('EFT')));
   const css=`@page{size:A4 portrait;margin:10mm}
   *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -629,6 +634,7 @@ function gerarPdf(k){
 }
 
 /* =================== início =================== */
+['logoTop','logoLogin'].forEach(i=>$('#'+i).src=IMG.emb);['verTop','verLogin'].forEach(i=>$('#'+i).textContent=APP_VERSAO);
 load();
 if(!S.members.length&&!S.fluxo.length)view='config';
 if(CLOUD){$('#login').classList.add('on')}
