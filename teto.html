@@ -105,49 +105,55 @@ const brl=v=>r2(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let CAT=null,LANCS=[],PEND=false,TELA='pessoa',PES=null,CART={},BUSCA='',ULT=null,ERRO=null;
+let CAT=null,LANCS=[],PEND=false,TELA='pessoa',PES=null,CART={},OUTROS=[],BUSCA='',ULT=null,ERRO=null,PESSOAS=null;
+const pessoas=()=>PESSOAS||(CAT&&CAT.pessoas)||[];
 const prods=()=>((CAT&&CAT.produtos)||[]).filter(p=>p.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome));
 const estoque=pid=>((CAT&&CAT.entradas&&CAT.entradas[pid])||0)-((CAT&&CAT.vendidos&&CAT.vendidos[pid])||0);
 const GR=[['OF','Oficiais'],['EFT','Efetivo'],['EXT','Oficiais externos']];
-function nomeDe(id){if(id.startsWith('v:')){const v=((CAT&&CAT.externos)||[]).find(x=>'v:'+x.id===id);return v?v.nome:'Visitante'}const p=((CAT&&CAT.pessoas)||[]).find(x=>x.id===id);return p?p.trig:'?'}
+function nomeDe(id){if(id.startsWith('v:')){const v=((CAT&&CAT.externos)||[]).find(x=>'v:'+x.id===id);return v?v.nome:'Visitante'}const p=pessoas().find(x=>x.id===id);return p?p.trig:'?'}
 function relogio(){const d=new Date();$('#rel').textContent=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}setInterval(relogio,10000);relogio();
 function net(){const e=$('#net');if(!navigator.onLine){e.className='off';e.textContent='sem internet — lançamentos ficam guardados'}else if(PEND){e.className='pend';e.textContent='enviando…'}else{e.className='';e.textContent='online'}}
 addEventListener('online',net);addEventListener('offline',net);
 let idle=null;function mexeu(){clearTimeout(idle);idle=setTimeout(()=>{if(TELA!=='pessoa'||BUSCA){inicio()}},90000)}
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,mexeu,{passive:true}));
-function inicio(){TELA='pessoa';PES=null;CART={};BUSCA='';render()}
+function inicio(){TELA='pessoa';PES=null;CART={};OUTROS=[];BUSCA='';render()}
 function render(){net();const a=$('#app');
   if(ERRO){a.innerHTML=`<div class="empty"><h1>⚠️</h1>${esc(ERRO)}</div>`;return}
   if(!CAT){a.innerHTML='<div class="empty">Carregando…</div>';return}
   if(TELA==='pessoa')a.innerHTML=tPessoa();else if(TELA==='prod')a.innerHTML=tProd();else if(TELA==='ok')a.innerHTML=tOk();else if(TELA==='ult')a.innerHTML=tUlt();}
 function tPessoa(){const q=BUSCA.trim().toLowerCase(),f=p=>!q||(p.trig||'').toLowerCase().includes(q)||(p.nome||'').toLowerCase().includes(q);
-  const ps=(CAT.pessoas||[]);let h=`<h1>Quem está consumindo?</h1><input id="busca" class="busca" placeholder="🔎 Procurar trigrama ou nome" value="${esc(BUSCA)}" oninput="BUSCA=this.value;atualizaLista()"><div id="lista">${lista(ps,f)}</div>
+  const ps=pessoas();let h=`<h1>Quem está consumindo?</h1><input id="busca" class="busca" placeholder="🔎 Procurar trigrama ou nome" value="${esc(BUSCA)}" oninput="BUSCA=this.value;atualizaLista()"><div id="lista">${lista(ps,f)}</div>
   <div class="rod"><button class="voltar" onclick="TELA='ult';render()">🧾 Últimos lançamentos</button></div>`;return h}
 function lista(ps,f){let h='';for(const[g,t]of GR){const l=ps.filter(p=>p.grupo===g&&f(p));if(!l.length)continue;
     h+=`<div class="grp">${t}</div><div class="pes">${l.map(p=>`<button onclick="escolhe('${p.id}')"><b>${esc(p.trig)}</b><span>${esc(p.nome||'')}</span></button>`).join('')}</div>`}
   const vs=((CAT.externos)||[]).filter(v=>f({trig:v.nome,nome:''}));
   h+=`<div class="grp">Visitantes</div><div class="pes">${vs.map(v=>`<button onclick="escolhe('v:${v.id}')"><b style="font-size:18px">${esc(v.nome)}</b><span>visitante</span></button>`).join('')}<button class="novo" onclick="novoVisit()">＋ Novo visitante</button></div>`;
   return h}
-function atualizaLista(){const q=BUSCA.trim().toLowerCase();$('#lista').innerHTML=lista(CAT.pessoas||[],p=>!q||(p.trig||'').toLowerCase().includes(q)||(p.nome||'').toLowerCase().includes(q))}
-function escolhe(id){PES=id;CART={};TELA='prod';window.scrollTo(0,0);render()}
-function tProd(){const ps=prods(),it=Object.entries(CART).filter(([,q])=>q>0),tot=it.reduce((s,[pid,q])=>{const p=ps.find(x=>x.id===pid);return s+(p?p.preco*q:0)},0);
+function atualizaLista(){const q=BUSCA.trim().toLowerCase();$('#lista').innerHTML=lista(pessoas(),p=>!q||(p.trig||'').toLowerCase().includes(q)||(p.nome||'').toLowerCase().includes(q))}
+function escolhe(id){PES=id;CART={};OUTROS=[];TELA='prod';window.scrollTo(0,0);render()}
+function tProd(){const ps=prods(),it=Object.entries(CART).filter(([,q])=>q>0),tem=it.length||OUTROS.length,tot=it.reduce((s,[pid,q])=>{const p=ps.find(x=>x.id===pid);return s+(p?p.preco*q:0)},0);
   return`<div class="lay"><div><div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><button class="voltar" onclick="inicio()">← Trocar pessoa</button><h1 style="margin:0">Toque nos produtos</h1></div>
    ${ps.length?`<div class="prods">${ps.map(p=>{const e=estoque(p.id),q=CART[p.id]||0;return`<button class="prod ${q?'sel':''}" onclick="mais('${p.id}')">${q?`<span class="q">${q}</span>`:''}${p.foto?`<img class="ft" src="${p.foto}" alt="">`:`<div class="ph">${esc(p.nome[0]||'?')}</div>`}
-    <div class="nm">${esc(p.nome)}</div><div class="pr">${brl(p.preco)}</div><div class="es ${e<=0?'z':''}">${e<=0?'sem estoque':'estoque '+e}</div></button>`}).join('')}</div>`:'<div class="empty">Nenhum produto cadastrado ainda.</div>'}</div>
+    <div class="nm">${esc(p.nome)}</div><div class="pr">${brl(p.preco)}</div><div class="es ${e<=0?'z':''}">${e<=0?'sem estoque':'estoque '+e}</div></button>`}).join('')}<button class="prod" onclick="novoOutro()"><div class="ph" style="font-size:40px">✏️</div><div class="nm">Outros</div><div class="es">escreva o que é<br>(sem valor)</div></button></div>`:`<div class="prods"><button class="prod" onclick="novoOutro()"><div class="ph" style="font-size:40px">✏️</div><div class="nm">Outros</div><div class="es">escreva o que é</div></button></div>`}</div>
   <div class="cart"><h2>Consumo de</h2><div class="who">${esc(nomeDe(PES))}</div>
-   ${it.length?it.map(([pid,q])=>{const p=ps.find(x=>x.id===pid);return p?`<div class="cl"><span class="n">${esc(p.nome)}</span><button onclick="menos('${pid}')">−</button><b style="min-width:24px;text-align:center">${q}</b><button onclick="mais('${pid}')">＋</button><span class="v">${brl(p.preco*q)}</span></div>`:''}).join(''):'<div style="color:var(--muted);padding:16px 0">Nenhum item ainda.</div>'}
+   ${tem?it.map(([pid,q])=>{const p=ps.find(x=>x.id===pid);return p?`<div class="cl"><span class="n">${esc(p.nome)}</span><button onclick="menos('${pid}')">−</button><b style="min-width:24px;text-align:center">${q}</b><button onclick="mais('${pid}')">＋</button><span class="v">${brl(p.preco*q)}</span></div>`:''}).join('')+OUTROS.map((o,i)=>`<div class="cl"><span class="n">${esc(o.desc)}<br><small style="color:#b7791f;font-weight:600">outros · sem valor</small></span><button onclick="menosO(${i})">−</button><b style="min-width:24px;text-align:center">${o.qtd}</b><button onclick="OUTROS[${i}].qtd++;render()">＋</button><span class="v">—</span></div>`).join(''):'<div style="color:var(--muted);padding:16px 0">Nenhum item ainda.</div>'}
    <div class="tot"><span>Total</span><span>${brl(tot)}</span></div>
-   <button class="big ok" ${it.length?'':'disabled'} onclick="confirma()">✔ Confirmar lançamento</button><button class="big no" onclick="inicio()">Cancelar</button></div></div>`}
+   ${OUTROS.length?'<div style="font-size:13px;color:#b7791f;margin:-6px 0 10px">+ itens em “Outros”: o valor é definido pelo administrador.</div>':''}<button class="big ok" ${tem?'':'disabled'} onclick="confirma()">✔ Confirmar lançamento</button><button class="big no" onclick="inicio()">Cancelar</button></div></div>`}
+function menosO(i){OUTROS[i].qtd--;if(OUTROS[i].qtd<=0)OUTROS.splice(i,1);render()}
+function novoOutro(){$('#modal').innerHTML=`<div class="modal" onclick="if(event.target===this)this.parentNode.innerHTML=''"><div class="box"><h2 style="margin:0">Outros</h2><div style="color:var(--muted)">Escreva o que foi consumido. Não precisa colocar valor.</div>
+  <input id="odesc" placeholder="Ex.: suco de uva, salgadinho..." autocomplete="off"><div style="display:flex;gap:10px"><button class="big no" style="margin:0" onclick="$('#modal').innerHTML=''">Cancelar</button><button class="big ok" onclick="salvaOutro()">Adicionar</button></div></div></div>`;setTimeout(()=>{const e=$('#odesc');e&&e.focus()},50)}
+function salvaOutro(){const d=$('#odesc').value.trim();if(d.length<2){alert('Escreva o que foi consumido.');return}$('#modal').innerHTML='';OUTROS.push({desc:d,qtd:1});render()}
 function mais(pid){CART[pid]=(CART[pid]||0)+1;render()}
 function menos(pid){CART[pid]=Math.max(0,(CART[pid]||0)-1);if(!CART[pid])delete CART[pid];render()}
 async function confirma(){const ps=prods(),itens=Object.entries(CART).filter(([,q])=>q>0).map(([pid,q])=>{const p=ps.find(x=>x.id===pid);return{pid,nome:p.nome,preco:p.preco,qtd:q}});
+  for(const o of OUTROS)itens.push({pid:'outro',nome:o.desc,preco:0,qtd:o.qtd,outro:true});
   if(!itens.length)return;const total=r2(itens.reduce((s,i)=>s+i.preco*i.qtd,0));
   const l={id:uid('l'),data:hoje(),quando:new Date().toISOString(),pessoaId:PES,pessoaNome:nomeDe(PES),tipo:PES.startsWith('v:')?'visitante':'membro',itens,total};
   ULT=l;TELA='ok';render();
   try{await window.lancar(l)}catch(e){alert('Não consegui salvar: '+e.message)}
   setTimeout(()=>{if(TELA==='ok')inicio()},3500)}
 function tOk(){return`<div class="okscr"><div class="c">✅</div><h1>Lançado para ${esc(ULT.pessoaNome)}</h1><div style="font-size:24px">${brl(ULT.total)}</div>
-  <div style="color:var(--muted);margin-top:8px">${esc(ULT.itens.map(i=>i.qtd+'x '+i.nome).join(', '))}</div><div class="rod"><button class="voltar" onclick="inicio()">Novo lançamento</button></div></div>`}
+  <div style="color:var(--muted);margin-top:8px">${esc(ULT.itens.map(i=>i.qtd+'x '+i.nome+(i.outro?' (outros)':'')).join(', '))}</div><div class="rod"><button class="voltar" onclick="inicio()">Novo lançamento</button></div></div>`}
 function tUlt(){const ls=[...LANCS].sort((a,b)=>(b.quando||'').localeCompare(a.quando||'')).slice(0,40),agora=Date.now();
   return`<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><button class="voltar" onclick="inicio()">← Voltar</button><h1 style="margin:0">Últimos lançamentos</h1></div>
   <div class="lst">${ls.map(l=>{const t=new Date(l.quando),pode=agora-t<15*60000;return`<div class="it"><span class="h">${t.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}<br>${t.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span><span class="p">${esc(nomeDe(l.pessoaId))}</span><span class="x">${esc((l.itens||[]).map(i=>i.qtd+'x '+i.nome).join(', '))}</span><span class="t">${brl(l.total)}</span>${pode?`<button onclick="desfaz('${l.id}')">Desfazer</button>`:'<span style="width:94px"></span>'}</div>`}).join('')||'<div class="empty">Nenhum lançamento ainda.</div>'}</div>
@@ -157,6 +163,8 @@ function novoVisit(){$('#modal').innerHTML=`<div class="modal" onclick="if(event
   <input id="vnome" placeholder="Nome e sobrenome" autocomplete="off"><div style="display:flex;gap:10px"><button class="big no" style="margin:0" onclick="$('#modal').innerHTML=''">Cancelar</button><button class="big ok" onclick="salvaVisit()">Continuar</button></div></div></div>`;setTimeout(()=>{const e=$('#vnome');e&&e.focus()},50)}
 async function salvaVisit(){const n=$('#vnome').value.trim();if(n.length<2){alert('Digite o nome.');return}const v={id:uid('x'),nome:n};$('#modal').innerHTML='';
   try{await window.addVisit(v)}catch(e){alert('Erro: '+e.message);return}CAT.externos=[...(CAT.externos||[]),v];escolhe('v:'+v.id)}
+window.onDados=j=>{try{const d=JSON.parse(j);PESSOAS=(d.members||[]).filter(m=>m.ativo).map(m=>({id:m.id,trig:m.trig,nome:m.nome||'',grupo:m.classe==='EXT'?'EXT':m.classe==='EFT'?'EFT':'OF'}));
+  if(TELA==='pessoa'){if(BUSCA)atualizaLista();else render()}}catch(e){}};
 window.onCat=c=>{CAT=c||{};ERRO=null;if(TELA!=='ok')render()};
 window.onLancs=(l,p)=>{LANCS=l;PEND=p;net();if(TELA==='ult')render();else if(TELA==='prod')render()};
 window.onErro=m=>{ERRO=m;render()};
@@ -174,13 +182,14 @@ try{
   let db;try{db=initializeFirestore(app,{localCache:persistentLocalCache()})}catch(e){db=initializeFirestore(app,{})}
   const tetoRef=doc(db,'pampaFinancas','teto'),col=collection(db,'pampaFinancas','teto','lancamentos');
   window.login=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>window.showLogin('Falha no login: '+(e.code||e.message)));
-  window.lancar=l=>{const b=writeBatch(db);b.set(doc(col,l.id),l);for(const i of l.itens)b.set(tetoRef,{vendidos:{[i.pid]:increment(i.qtd)}},{merge:true});const p=b.commit();return Promise.race([p,new Promise(r=>setTimeout(r,1500))])};
-  window.desfazer=l=>{const b=writeBatch(db);b.delete(doc(col,l.id));for(const i of l.itens||[])b.set(tetoRef,{vendidos:{[i.pid]:increment(-i.qtd)}},{merge:true});return Promise.race([b.commit(),new Promise(r=>setTimeout(r,1500))])};
+  window.lancar=l=>{const b=writeBatch(db);b.set(doc(col,l.id),l);for(const i of l.itens.filter(x=>!x.outro))b.set(tetoRef,{vendidos:{[i.pid]:increment(i.qtd)}},{merge:true});const p=b.commit();return Promise.race([p,new Promise(r=>setTimeout(r,1500))])};
+  window.desfazer=l=>{const b=writeBatch(db);b.delete(doc(col,l.id));for(const i of (l.itens||[]).filter(x=>!x.outro))b.set(tetoRef,{vendidos:{[i.pid]:increment(-i.qtd)}},{merge:true});return Promise.race([b.commit(),new Promise(r=>setTimeout(r,1500))])};
   window.addVisit=v=>Promise.race([setDoc(tetoRef,{externos:arrayUnion(v)},{merge:true}),new Promise(r=>setTimeout(r,1500))]);
   let subs=[];
   onAuthStateChanged(auth,u=>{subs.forEach(f=>f());subs=[];
     if(!u){window.showLogin('');return}window.hideLogin();
     const erro=e=>window.onErro(e.code==='permission-denied'?'Esta conta não tem acesso ao Teto Zero. Entre com a conta da CGDA (a mesma do controle financeiro), ou confira as regras do Firestore.':'Erro no banco: '+(e.code||e.message));
+    subs.push(onSnapshot(doc(db,'pampaFinancas','dados'),s=>{if(s.exists())window.onDados(s.data().json)},()=>{}));
     subs.push(onSnapshot(tetoRef,s=>window.onCat(s.exists()?s.data():{}),erro));
     subs.push(onSnapshot(col,{includeMetadataChanges:true},qs=>window.onLancs(qs.docs.map(d=>({id:d.id,...d.data()})),qs.metadata.hasPendingWrites),erro));
   });
