@@ -27,7 +27,7 @@ h1{font-size:26px;margin:4px 0 14px}
 .busca{width:100%;font:inherit;font-size:20px;padding:14px 16px;border-radius:14px;border:2px solid var(--line);margin-bottom:16px}
 .grp{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 8px}
 .pes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.pes button{font:inherit;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px 10px;cursor:pointer;min-height:84px}
+.pes button{font:inherit;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px 10px;cursor:pointer;min-height:72px}
 .pes button b{display:block;font-size:22px;letter-spacing:.5px}
 .pes button span{display:block;font-size:12px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pes button:active{background:var(--soft);border-color:var(--navy)}
@@ -77,6 +77,12 @@ h1{font-size:26px;margin:4px 0 14px}
 .modal .box{background:#fff;border-radius:18px;padding:24px;width:min(460px,calc(100% - 30px))}
 .modal input{width:100%;font:inherit;font-size:22px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);margin:12px 0}
 .empty{padding:40px;text-align:center;color:var(--muted)}
+.dias{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.dias>span{font-weight:700;color:var(--muted);margin-right:4px}
+.dias button,.dias .outro{font:inherit;border:2px solid var(--line);background:#fff;border-radius:12px;padding:8px 14px;cursor:pointer;font-weight:700;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.dias button small{font-weight:400;font-size:12px;color:var(--muted)}
+.dias .on{border-color:var(--navy);background:var(--navy);color:#fff}.dias button.on small{color:#c9d2e3}
+.dias .outro input{font:inherit;font-size:14px;border:0;background:transparent;color:inherit;margin-top:2px}
 @media (max-width:820px){.lay{grid-template-columns:1fr}.cart{position:static}}
 </style>
 </head>
@@ -105,7 +111,12 @@ const brl=v=>r2(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoje=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let CAT=null,LANCS=[],PEND=false,TELA='pessoa',PES=null,CART={},OUTROS=[],BUSCA='',ULT=null,ERRO=null,PESSOAS=null;
+let CAT=null,LANCS=[],PEND=false,TELA='pessoa',PES=null,CART={},OUTROS=[],BUSCA='',ULT=null,ERRO=null,PESSOAS=null,DIA=null,FECHADOS=[],MESMEU=null;
+const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const mlab=k=>{const[y,m]=k.split('-');return MESES[+m-1]+'/'+y};
+const ddmm=d=>d.slice(8,10)+'/'+d.slice(5,7);
+const addDia=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};
+function diaMin(){let m=addDia(hoje(),-7);while(FECHADOS.includes(m.slice(0,7))&&m<hoje())m=addDia(m,1);return m}
 const pessoas=()=>PESSOAS||(CAT&&CAT.pessoas)||[];
 const prods=()=>((CAT&&CAT.produtos)||[]).filter(p=>p.ativo!==false).sort((a,b)=>a.nome.localeCompare(b.nome));
 const estoque=pid=>((CAT&&CAT.entradas&&CAT.entradas[pid])||0)-((CAT&&CAT.vendidos&&CAT.vendidos[pid])||0);
@@ -120,22 +131,24 @@ function inicio(){TELA='pessoa';PES=null;CART={};OUTROS=[];BUSCA='';render()}
 function render(){net();const a=$('#app');
   if(ERRO){a.innerHTML=`<div class="empty"><h1>⚠️</h1>${esc(ERRO)}</div>`;return}
   if(!CAT){a.innerHTML='<div class="empty">Carregando…</div>';return}
-  if(TELA==='pessoa')a.innerHTML=tPessoa();else if(TELA==='prod')a.innerHTML=tProd();else if(TELA==='ok')a.innerHTML=tOk();else if(TELA==='ult')a.innerHTML=tUlt();}
-function tPessoa(){const q=BUSCA.trim().toLowerCase(),f=p=>!q||(p.trig||'').toLowerCase().includes(q)||(p.nome||'').toLowerCase().includes(q);
-  const ps=pessoas();let h=`<h1>Quem está consumindo?</h1><input id="busca" class="busca" placeholder="🔎 Procurar trigrama ou nome" value="${esc(BUSCA)}" oninput="BUSCA=this.value;atualizaLista()"><div id="lista">${lista(ps,f)}</div>
+  if(TELA==='pessoa')a.innerHTML=tPessoa();else if(TELA==='prod')a.innerHTML=tProd();else if(TELA==='ok')a.innerHTML=tOk();else if(TELA==='ult')a.innerHTML=tUlt();else if(TELA==='meus')a.innerHTML=tMeus();}
+function tPessoa(){const q=BUSCA.trim().toLowerCase(),f=p=>!q||(p.trig||'').toLowerCase().includes(q);
+  const ps=pessoas();let h=`<h1>Quem está consumindo?</h1><input id="busca" class="busca" placeholder="🔎 Procurar trigrama ou nome de guerra" value="${esc(BUSCA)}" oninput="BUSCA=this.value;atualizaLista()"><div id="lista">${lista(ps,f)}</div>
   <div class="rod"><button class="voltar" onclick="TELA='ult';render()">🧾 Últimos lançamentos</button></div>`;return h}
 function lista(ps,f){let h='';for(const[g,t]of GR){const l=ps.filter(p=>p.grupo===g&&f(p));if(!l.length)continue;
-    h+=`<div class="grp">${t}</div><div class="pes">${l.map(p=>`<button onclick="escolhe('${p.id}')"><b>${esc(p.trig)}</b><span>${esc(p.nome||'')}</span></button>`).join('')}</div>`}
+    h+=`<div class="grp">${t}</div><div class="pes">${l.map(p=>`<button onclick="escolhe('${p.id}')"><b>${esc(p.trig)}</b></button>`).join('')}</div>`}
   const vs=((CAT.externos)||[]).filter(v=>f({trig:v.nome,nome:''}));
   h+=`<div class="grp">Visitantes</div><div class="pes">${vs.map(v=>`<button onclick="escolhe('v:${v.id}')"><b style="font-size:18px">${esc(v.nome)}</b><span>visitante</span></button>`).join('')}<button class="novo" onclick="novoVisit()">＋ Novo visitante</button></div>`;
   return h}
-function atualizaLista(){const q=BUSCA.trim().toLowerCase();$('#lista').innerHTML=lista(pessoas(),p=>!q||(p.trig||'').toLowerCase().includes(q)||(p.nome||'').toLowerCase().includes(q))}
-function escolhe(id){PES=id;CART={};OUTROS=[];TELA='prod';window.scrollTo(0,0);render()}
+function atualizaLista(){const q=BUSCA.trim().toLowerCase();$('#lista').innerHTML=lista(pessoas(),p=>!q||(p.trig||'').toLowerCase().includes(q))}
+function escolhe(id){PES=id;CART={};OUTROS=[];DIA=hoje();TELA='prod';window.scrollTo(0,0);render()}
 function tProd(){const ps=prods(),it=Object.entries(CART).filter(([,q])=>q>0),tem=it.length||OUTROS.length,tot=it.reduce((s,[pid,q])=>{const p=ps.find(x=>x.id===pid);return s+(p?p.preco*q:0)},0);
-  return`<div class="lay"><div><div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><button class="voltar" onclick="inicio()">← Trocar pessoa</button><h1 style="margin:0">Toque nos produtos</h1></div>
+  return`<div class="lay"><div><div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap"><button class="voltar" onclick="inicio()">← Trocar pessoa</button><h1 style="margin:0;flex:1">Toque nos produtos</h1><button class="voltar" onclick="MESMEU=null;TELA='meus';render()">📋 Meus lançamentos</button></div>
+   <div class="dias"><span>Dia do consumo:</span>${[0,-1,-2].map(n=>addDia(hoje(),n)).filter(d=>d>=diaMin()).map((d,i)=>`<button class="${DIA===d?'on':''}" onclick="DIA='${d}';render()">${['Hoje','Ontem','Anteontem'][i]}<small>${ddmm(d)}</small></button>`).join('')}
+   <label class="outro ${[0,-1,-2].map(n=>addDia(hoje(),n)).includes(DIA)?'':'on'}">Outro dia<input type="date" value="${DIA}" min="${diaMin()}" max="${hoje()}" onchange="if(this.value&&this.value>=diaMin()&&this.value<=hoje()){DIA=this.value;render()}"></label></div>
    ${ps.length?`<div class="prods">${ps.map(p=>{const e=estoque(p.id),q=CART[p.id]||0;return`<button class="prod ${q?'sel':''}" onclick="mais('${p.id}')">${q?`<span class="q">${q}</span>`:''}${p.foto?`<img class="ft" src="${p.foto}" alt="">`:`<div class="ph">${esc(p.nome[0]||'?')}</div>`}
     <div class="nm">${esc(p.nome)}</div><div class="pr">${brl(p.preco)}</div><div class="es ${e<=0?'z':''}">${e<=0?'sem estoque':'estoque '+e}</div></button>`}).join('')}<button class="prod" onclick="novoOutro()"><div class="ph" style="font-size:40px">✏️</div><div class="nm">Outros</div><div class="es">escreva o que é<br>(sem valor)</div></button></div>`:`<div class="prods"><button class="prod" onclick="novoOutro()"><div class="ph" style="font-size:40px">✏️</div><div class="nm">Outros</div><div class="es">escreva o que é</div></button></div>`}</div>
-  <div class="cart"><h2>Consumo de</h2><div class="who">${esc(nomeDe(PES))}</div>
+  <div class="cart"><h2>Consumo de</h2><div class="who">${esc(nomeDe(PES))}</div>${DIA!==hoje()?`<div style="background:#fdf3e1;color:#8a5a12;border-radius:10px;padding:8px 10px;margin:8px 0;font-weight:700">📅 Lançando para ${ddmm(DIA)} (${DIA===addDia(hoje(),-1)?'ontem':'dia passado'})</div>`:''}
    ${tem?it.map(([pid,q])=>{const p=ps.find(x=>x.id===pid);return p?`<div class="cl"><span class="n">${esc(p.nome)}</span><button onclick="menos('${pid}')">−</button><b style="min-width:24px;text-align:center">${q}</b><button onclick="mais('${pid}')">＋</button><span class="v">${brl(p.preco*q)}</span></div>`:''}).join('')+OUTROS.map((o,i)=>`<div class="cl"><span class="n">${esc(o.desc)}<br><small style="color:#b7791f;font-weight:600">outros · sem valor</small></span><button onclick="menosO(${i})">−</button><b style="min-width:24px;text-align:center">${o.qtd}</b><button onclick="OUTROS[${i}].qtd++;render()">＋</button><span class="v">—</span></div>`).join(''):'<div style="color:var(--muted);padding:16px 0">Nenhum item ainda.</div>'}
    <div class="tot"><span>Total</span><span>${brl(tot)}</span></div>
    ${OUTROS.length?'<div style="font-size:13px;color:#b7791f;margin:-6px 0 10px">+ itens em “Outros”: o valor é definido pelo administrador.</div>':''}<button class="big ok" ${tem?'':'disabled'} onclick="confirma()">✔ Confirmar lançamento</button><button class="big no" onclick="inicio()">Cancelar</button></div></div>`}
@@ -145,28 +158,36 @@ function novoOutro(){$('#modal').innerHTML=`<div class="modal" onclick="if(event
 function salvaOutro(){const d=$('#odesc').value.trim();if(d.length<2){alert('Escreva o que foi consumido.');return}$('#modal').innerHTML='';OUTROS.push({desc:d,qtd:1});render()}
 function mais(pid){CART[pid]=(CART[pid]||0)+1;render()}
 function menos(pid){CART[pid]=Math.max(0,(CART[pid]||0)-1);if(!CART[pid])delete CART[pid];render()}
-async function confirma(){const ps=prods(),itens=Object.entries(CART).filter(([,q])=>q>0).map(([pid,q])=>{const p=ps.find(x=>x.id===pid);return{pid,nome:p.nome,preco:p.preco,qtd:q}});
+async function confirma(){const ps=prods(),itens=Object.entries(CART).filter(([,q])=>q>0).map(([pid,q])=>{const p=ps.find(x=>x.id===pid);return{pid,nome:p.nome,preco:p.preco,custo:p.custo??null,qtd:q}});
   for(const o of OUTROS)itens.push({pid:'outro',nome:o.desc,preco:0,qtd:o.qtd,outro:true});
   if(!itens.length)return;const total=r2(itens.reduce((s,i)=>s+i.preco*i.qtd,0));
-  const l={id:uid('l'),data:hoje(),quando:new Date().toISOString(),pessoaId:PES,pessoaNome:nomeDe(PES),tipo:PES.startsWith('v:')?'visitante':'membro',itens,total};
+  const agora=new Date(),dt=DIA||hoje(),q=dt===hoje()?agora:new Date(dt+'T'+String(agora.getHours()).padStart(2,'0')+':'+String(agora.getMinutes()).padStart(2,'0')+':00');
+  const l={id:uid('l'),data:dt,quando:q.toISOString(),lancadoEm:agora.toISOString(),pessoaId:PES,pessoaNome:nomeDe(PES),tipo:PES.startsWith('v:')?'visitante':'membro',itens,total};
   ULT=l;TELA='ok';render();
   try{await window.lancar(l)}catch(e){alert('Não consegui salvar: '+e.message)}
   setTimeout(()=>{if(TELA==='ok')inicio()},3500)}
-function tOk(){return`<div class="okscr"><div class="c">✅</div><h1>Lançado para ${esc(ULT.pessoaNome)}</h1><div style="font-size:24px">${brl(ULT.total)}</div>
+function tOk(){return`<div class="okscr"><div class="c">✅</div><h1>Lançado para ${esc(ULT.pessoaNome)}${ULT.data!==hoje()?' · dia '+ddmm(ULT.data):''}</h1><div style="font-size:24px">${brl(ULT.total)}</div>
   <div style="color:var(--muted);margin-top:8px">${esc(ULT.itens.map(i=>i.qtd+'x '+i.nome+(i.outro?' (outros)':'')).join(', '))}</div><div class="rod"><button class="voltar" onclick="inicio()">Novo lançamento</button></div></div>`}
-function tUlt(){const ls=[...LANCS].sort((a,b)=>(b.quando||'').localeCompare(a.quando||'')).slice(0,40),agora=Date.now();
+function tMeus(){const meus=LANCS.filter(l=>l.pessoaId===PES);const ms=[...new Set([hoje().slice(0,7),...meus.map(l=>(l.data||'').slice(0,7))])].sort().reverse();const k=MESMEU||ms[0];
+  const ls=meus.filter(l=>(l.data||'').slice(0,7)===k).sort((a,b)=>(b.data+b.quando).localeCompare(a.data+a.quando)),tot=ls.reduce((s,l)=>s+(+l.total||0),0),agora=Date.now();
+  const porDia={};for(const l of ls)(porDia[l.data]=porDia[l.data]||[]).push(l);
+  return`<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap"><button class="voltar" onclick="TELA='prod';render()">← Voltar</button><h1 style="margin:0;flex:1">Lançamentos de ${esc(nomeDe(PES))}</h1>
+   <select class="voltar" onchange="MESMEU=this.value;render()">${ms.map(m=>`<option value="${m}" ${m===k?'selected':''}>${mlab(m)}</option>`).join('')}</select></div>
+  <div class="lst" style="margin-bottom:12px"><div class="it" style="font-size:20px"><span style="flex:1;font-weight:800">Total de ${mlab(k)}</span><span class="t" style="width:auto;font-size:24px">${brl(tot)}</span></div></div>
+  ${Object.keys(porDia).length?Object.entries(porDia).map(([d,arr])=>`<div class="grp">${new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'})}</div><div class="lst">${arr.map(l=>{const pode=agora-new Date(l.lancadoEm||l.quando)<15*60000;return`<div class="it"><span class="h">${new Date(l.quando).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span><span class="x" style="color:var(--ink)">${esc((l.itens||[]).map(i=>i.qtd+'x '+i.nome+(i.outro&&!i.preco?' (valor a definir)':'')).join(', '))}</span><span class="t">${brl(l.total)}</span>${pode?`<button onclick="desfaz('${l.id}')">Desfazer</button>`:''}</div>`}).join('')}</div>`).join(''):'<div class="empty">Nenhum lançamento neste mês.</div>'}`}
+function tUlt(){const ls=[...LANCS].sort((a,b)=>(b.lancadoEm||b.quando||'').localeCompare(a.lancadoEm||a.quando||'')).slice(0,40),agora=Date.now();
   return`<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px"><button class="voltar" onclick="inicio()">← Voltar</button><h1 style="margin:0">Últimos lançamentos</h1></div>
-  <div class="lst">${ls.map(l=>{const t=new Date(l.quando),pode=agora-t<15*60000;return`<div class="it"><span class="h">${t.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}<br>${t.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span><span class="p">${esc(nomeDe(l.pessoaId))}</span><span class="x">${esc((l.itens||[]).map(i=>i.qtd+'x '+i.nome).join(', '))}</span><span class="t">${brl(l.total)}</span>${pode?`<button onclick="desfaz('${l.id}')">Desfazer</button>`:'<span style="width:94px"></span>'}</div>`}).join('')||'<div class="empty">Nenhum lançamento ainda.</div>'}</div>
+  <div class="lst">${ls.map(l=>{const t=new Date(l.quando),pode=agora-new Date(l.lancadoEm||l.quando)<15*60000;return`<div class="it"><span class="h">${t.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}<br>${t.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span><span class="p">${esc(nomeDe(l.pessoaId))}</span><span class="x">${esc((l.itens||[]).map(i=>i.qtd+'x '+i.nome).join(', '))}</span><span class="t">${brl(l.total)}</span>${pode?`<button onclick="desfaz('${l.id}')">Desfazer</button>`:'<span style="width:94px"></span>'}</div>`}).join('')||'<div class="empty">Nenhum lançamento ainda.</div>'}</div>
   <p style="color:var(--muted);font-size:13px;text-align:center">Dá para desfazer até 15 minutos depois. Depois disso, só o administrador.</p>`}
 async function desfaz(id){const l=LANCS.find(x=>x.id===id);if(!l||!confirm('Desfazer o lançamento de '+nomeDe(l.pessoaId)+' ('+brl(l.total)+')?'))return;try{await window.desfazer(l)}catch(e){alert('Erro: '+e.message)}}
 function novoVisit(){$('#modal').innerHTML=`<div class="modal" onclick="if(event.target===this)this.parentNode.innerHTML=''"><div class="box"><h2 style="margin:0">Novo visitante</h2><div style="color:var(--muted)">Nome de quem é de fora (a conta fica registrada para cobrar depois).</div>
   <input id="vnome" placeholder="Nome e sobrenome" autocomplete="off"><div style="display:flex;gap:10px"><button class="big no" style="margin:0" onclick="$('#modal').innerHTML=''">Cancelar</button><button class="big ok" onclick="salvaVisit()">Continuar</button></div></div></div>`;setTimeout(()=>{const e=$('#vnome');e&&e.focus()},50)}
 async function salvaVisit(){const n=$('#vnome').value.trim();if(n.length<2){alert('Digite o nome.');return}const v={id:uid('x'),nome:n};$('#modal').innerHTML='';
   try{await window.addVisit(v)}catch(e){alert('Erro: '+e.message);return}CAT.externos=[...(CAT.externos||[]),v];escolhe('v:'+v.id)}
-window.onDados=j=>{try{const d=JSON.parse(j);PESSOAS=(d.members||[]).filter(m=>m.ativo).map(m=>({id:m.id,trig:m.trig,nome:m.nome||'',grupo:m.classe==='EXT'?'EXT':m.classe==='EFT'?'EFT':'OF'}));
+window.onDados=j=>{try{const d=JSON.parse(j);FECHADOS=Object.entries(d.meses||{}).filter(([,m])=>m.fechado).map(([k])=>k);if(DIA&&DIA<diaMin())DIA=hoje();PESSOAS=(d.members||[]).filter(m=>m.ativo).map(m=>({id:m.id,trig:m.trig,grupo:m.classe==='EXT'?'EXT':m.classe==='EFT'?'EFT':'OF'}));
   if(TELA==='pessoa'){if(BUSCA)atualizaLista();else render()}}catch(e){}};
 window.onCat=c=>{CAT=c||{};ERRO=null;if(TELA!=='ok')render()};
-window.onLancs=(l,p)=>{LANCS=l;PEND=p;net();if(TELA==='ult')render();else if(TELA==='prod')render()};
+window.onLancs=(l,p)=>{LANCS=l;PEND=p;net();if(TELA==='ult'||TELA==='meus'||TELA==='prod')render()};
 window.onErro=m=>{ERRO=m;render()};
 window.showLogin=m=>{$('#login').classList.add('on');$('#msg').textContent=m||''};
 window.hideLogin=()=>$('#login').classList.remove('on');
